@@ -175,7 +175,15 @@ if(CLOUD){
   const n=S.pending.length;for(const e of S.pending)(S.done=S.done||[]).unshift({...e,ref:"cloud par · shop PC 2 minute me lagayega",at:new Date().toLocaleString()});
   S.pending=[];S.done=S.done.slice(0,30);save();toast(`✔ ${n} entries cloud par chali gayin`);await refresh()}catch(e){}finally{BUSY=false;if(!FORM)render()}};
  loginView=async function(){const app=$("#app");
-  if(!C.u){app.innerHTML=`<div class="card"><b>Link adhoora hai</b><div class="mut">Shop PC par MALY → Settings → Cloud se poora link kholein.</div></div>`;return}
+  if(!C.u||!C.k){app.innerHTML=`<div class="card"><b>Pehli dafa: cloud jorein</b><div class="mut" style="margin:4px 0 10px">Ye sirf aik dafa. Supabase ka Project URL aur publishable/anon key daalein (secret key nahi).</div>
+   <label class="mut">Project URL</label><input id="cu" class="inp" value="https://jsivxqkfsjffujpzfpga.supabase.co" autocapitalize="off" autocorrect="off" spellcheck="false">
+   <label class="mut" style="display:block;margin-top:8px">Publishable / anon key</label><input id="ck" class="inp" placeholder="sb_publishable_... ya eyJ..." autocapitalize="off" autocorrect="off" spellcheck="false">
+   <div id="ce" style="color:#c0264f;margin-top:6px"></div><button id="cs" class="btn pri" style="margin-top:10px;width:100%">Aage</button></div>`;
+   document.getElementById("cs").onclick=()=>{const u=document.getElementById("cu").value.trim().replace(/\/+$/,""),k=document.getElementById("ck").value.trim();
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)){document.getElementById("ce").textContent="URL ghalat hai.";return}
+    if(/^sb_secret_/i.test(k)){document.getElementById("ce").textContent="Ye secret key hai. Publishable key daalein.";return}
+    if(k.length<20){document.getElementById("ce").textContent="Key poori paste karein.";return}
+    C={u,k};localStorage.setItem(CK,JSON.stringify(C));location.reload()};return}
   app.innerHTML=setupCard()+`<div class="card"><b>Owner login</b><div class="mut">Wahi email aur password jo Supabase me banaya tha.</div><label class="lbl">Email</label><input class="inp" id="le1" type="email" autocomplete="username" value="${esc((S.tok&&S.tok.email)||S.email||"")}"><label class="lbl">Password</label><input class="inp" id="lp" type="password" autocomplete="current-password"><div class="err" id="le"></div><button class="btn pri full" id="lg" style="margin-top:10px">Log in</button></div>`+(S.pending.length?pendingCard():"");
   $("#lg").onclick=async()=>{$("#le").textContent="";try{const em=$("#le1").value.trim();const r=await tfetch(C.u+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email:em,password:$("#lp").value})});
    const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||"Email ya password ghalat");
