@@ -19,6 +19,9 @@ button,input,select{font:inherit;color:inherit}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
 .btn{border-radius:12px;padding:12px 14px;font-weight:600;background:#fff;border:1px solid var(--line);cursor:pointer;min-height:48px}
 .btn.pri{background:var(--ind);color:#fff;border-color:var(--ind)}.btn.pink{background:var(--pink);color:#fff;border-color:var(--pink)}.btn.grn{background:var(--grn);color:#fff;border-color:var(--grn)}
+.ni{width:54px;min-height:40px;padding:6px;text-align:right;border:1px solid var(--line);border-radius:9px;font-size:15px;background:#fff;flex:none}.ni.u{background:#FFF1C2;border-color:#E0A64B}
+.st{font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px;white-space:nowrap}.st.w{background:#FFF1DA;color:var(--amb)}.st.g{background:#DDF5E7;color:#0F6B3D}.st.r{background:#FDE3EA;color:var(--red)}.st.d{background:#EEF1F6;color:#13753F}
+.flag{background:#FFF1C2;color:var(--amb);border-radius:6px;padding:1px 6px;font-weight:600}
 .btn.full{width:100%}.btn:disabled{opacity:.5}.btn.sm{min-height:36px;padding:6px 10px;font-size:13px}
 .inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:48px}
 .lbl{font-size:13px;color:var(--mut);font-weight:600;margin:8px 0 4px;display:block}
@@ -37,6 +40,7 @@ button,input,select{font:inherit;color:inherit}
 <div class="wrap" id="app"></div>
 <script>
 "use strict";
+let sheetsView=null,sendSheet=null,reviewSheet=null;
 const KEY="malyOwner";let S=load(),OFF="checking",ONLINE=false,BUSY=false,FORM=false;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{pending:[]}}catch(e){return {pending:[]}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Phone storage full!")}}
@@ -78,7 +82,7 @@ function pendingCard(){if(!S.pending.length)return "";return `<div class="card" 
 function home(){FORM=false;const app=$("#app");const sn=S.snap;if(!sn){loginView();return}
  $("#snapt").textContent=(CLOUD?"Shop PC: ":"Data: ")+sn.made+(S.user?" · "+S.user:"");const d=sn.dash||{};
  app.innerHTML=setupCard()+(S.needLogin?`<div class="card" style="border-color:#F3A9BF"><b>Login ka waqt khatam</b><div class="mut">Offline kaam chalta rahega. Entries bhejne ke liye ${CLOUD?"dobara login karein":"shop WiFi par PIN dobara daalein"}.</div>${ONLINE?`<button class="btn pri full" id="relog" style="margin-top:8px">${CLOUD?"Login":"PIN daalein"}</button>`:""}</div>`:"")+pendingCard()+
- `<div class="g2"><button class="btn pink" id="bp">💵 Payment</button><button class="btn pri" id="bs">🛒 Sale</button><button class="btn" id="be">🧾 Kharcha</button><button class="btn" id="ba" style="border-color:#E0A64B;color:#8A5200">👤 Advance</button><button class="btn" id="bpl" style="grid-column:1/-1">🛠 Plant ka kaam (CIP, filter, minerals)</button></div>
+ `<div class="g2"><button class="btn pink" id="bp">💵 Payment</button><button class="btn pri" id="bs">🛒 Sale</button><button class="btn" id="be">🧾 Kharcha</button><button class="btn" id="ba" style="border-color:#E0A64B;color:#8A5200">👤 Advance</button><button class="btn" id="bpl" style="grid-column:1/-1">🛠 Plant ka kaam (CIP, filter, minerals)</button>${CLOUD?`<button class="btn" id="bsh" style="grid-column:1/-1;border-color:#9BB3E8">📷 Sheet ki photo (delivery / recovery)</button>`:""}</div>
  <div class="card"><b>Aaj (data ${esc(sn.made)} tak)</b><div class="g3" style="margin-top:8px"><div class="k"><span>Sale</span><b>${rs(d.sales)}</b></div><div class="k"><span>Wasooli</span><b>${rs(d.collections)}</b></div><div class="k"><span>Kharcha</span><b>${rs(d.expenses)}</b></div></div>
  <div class="g2" style="margin-top:8px"><div class="k"><span>Market me baqi</span><b style="color:var(--red)">${rs(d.due)}</b></div><div class="k"><span>Is mahine</span><b>${rs(d.month_sales)}</b></div></div></div>
  ${cashCard(sn)}
@@ -91,7 +95,7 @@ function home(){FORM=false;const app=$("#app");const sn=S.snap;if(!sn){loginView
  $("#cq").oninput=drawC;drawC();
  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Ye entry hata dein? (abhi shop par nahi gayi)"))return;S.pending=S.pending.filter(p=>p.uid!==b.dataset.del);save();render()});
  const sy=$("#syn");if(sy)sy.onclick=()=>sync();const rl=$("#relog");if(rl)rl.onclick=()=>loginView();
- $("#bp").onclick=()=>form("payment");$("#bs").onclick=()=>form("sale");$("#be").onclick=()=>form("expense");$("#ba").onclick=()=>form("advance");$("#bpl").onclick=()=>formPlant();
+ $("#bp").onclick=()=>form("payment");$("#bs").onclick=()=>form("sale");$("#be").onclick=()=>form("expense");$("#ba").onclick=()=>form("advance");$("#bpl").onclick=()=>formPlant();if($("#bsh"))$("#bsh").onclick=()=>sheetsView();
  $("#lo").onclick=async()=>{if(S.pending.length&&!confirm("Jama entries abhi nahi gayin. Phir bhi log out?"))return;try{if(CLOUD){S.tok=null}else await post("/api/logout",{})}catch(e){}S.needLogin=false;S.snap=null;save();render()}}
 
 function custPicker(el,onPick,allowWalk){const sn=S.snap;el.innerHTML=`<input class="inp" placeholder="${allowWalk?"Walk-in (ya naam likh kar chunein)":"Customer ka naam"}"><div class="drop" hidden></div><div class="mut" id="cpk"></div>`;
@@ -189,6 +193,105 @@ if(CLOUD){
    const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||"Email ya password ghalat");
    S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:em};S.email=em;S.user=em.split("@")[0];S.needLogin=false;save();
    if(!await refresh())throw new Error("Login ho gaya lekin data nahi mila. Kya shop PC ne cloud par data bheja hai? (Settings → Cloud)");S.snapAt=Date.now();save();if(S.pending.length)await sync();render()}catch(e){$("#le").textContent=e.message}}};
+ /* ---------- sheet photo from the phone: send, PC reads with AI, owner checks and OKs ---------- */
+ let SV=null;
+ const nv=v=>v==null||v===""||Number.isNaN(v)?"":String(v);
+ const phList=async()=>{const t=await tok();if(!t)throw new Error("Dobara login karein.");
+  const r=await tfetch(C.u+"/rest/v1/maly_photos?select=uid,kind,day,sheet_no,status,message,result,created_at&order=created_at.desc&limit=15",{headers:H(t)},20000);
+  if(!r.ok)throw new Error("Cloud se list nahi aayi ("+r.status+")");return r.json()};
+ const ST={new:["PC ke intezar me","w"],reading:["PC parh raha hai","w"],ready:["Check karein","g"],error:["Masla","r"],confirmed:["OK kiya · PC lagayega","w"],applied:["Lag gayi ✔","d"],failed:["Nahi lagi","r"]};
+ sheetsView=async function(){FORM=true;window.scrollTo(0,0);const app=$("#app");clearInterval(SV);
+  app.innerHTML=`<div class="card"><button class="btn sm" id="shb">← Wapas</button><div style="margin-top:8px"><b style="font-size:18px">📷 Sheet ki photo</b><div class="mut">Delivery ya recovery sheet ki photo bhejein. Shop PC AI se parh kar list wapas bhejega (2-4 minute). Aap check karke OK karein.</div></div>
+   <button class="btn pink full" id="shn" style="margin-top:10px">Nayi photo bhejo</button></div>
+   <div class="card"><div style="display:flex;align-items:center"><b style="flex:1">Bheji hui sheets</b><button class="btn sm" id="shr">↻ Taaza</button></div><div id="shl" class="mut" style="padding:8px 0">Load ho raha hai…</div></div>`;
+  $("#shb").onclick=()=>{clearInterval(SV);render()};$("#shn").onclick=()=>{clearInterval(SV);sendSheet()};
+  const draw=async()=>{if(!$("#shl")){clearInterval(SV);return}try{const L=await phList();if(!$("#shl"))return;
+    $("#shl").innerHTML=L.map(p=>{const s=ST[p.status]||[p.status,"w"];const res=p.result||{};
+     const ttl=p.kind==="delivery"?`Delivery${res.no?" · "+res.no:p.sheet_no?" · "+p.sheet_no:""}`:`Recovery${res.collector?" · "+res.collector:""}`;
+     return `<div class="row" ${p.status==="ready"?`data-rv="${esc(p.uid)}" style="cursor:pointer"`:""}><div style="flex:1;min-width:0"><b>${esc(ttl)}</b><div class="mut">${esc(new Date(p.created_at).toLocaleString())}${p.message?` · <span style="color:${p.status==="applied"?"#13753F":"var(--red)"}">${esc(p.message)}</span>`:""}</div></div><span class="st ${s[1]}">${esc(s[0])}</span></div>`}).join("")||`<div class="mut">Abhi koi sheet nahi bheji</div>`;
+    $("#shl").querySelectorAll("[data-rv]").forEach(x=>x.onclick=()=>{clearInterval(SV);reviewSheet(L.find(p=>p.uid===x.dataset.rv))})}
+   catch(e){if($("#shl"))$("#shl").textContent=e.message}};
+  $("#shr").onclick=draw;await draw();SV=setInterval(draw,20000)};
+ const shrink=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f);const im=new Image();
+  im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+   cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL("image/jpeg",0.72))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Ye photo khul nahi saki. Camera se dobara lein."))};im.src=u});
+ sendSheet=function(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");let kind="delivery",imgs=[];
+  app.innerHTML=`<div class="card"><b style="font-size:18px">📷 Sheet ki photo bhejo</b>
+   <label class="lbl">Kaun si sheet</label><div class="g2"><button class="btn" id="kd">Delivery sheet</button><button class="btn" id="kr">Recovery sheet</button></div>
+   <div id="kx"></div>
+   <label class="lbl">Photo (kai pages hon to sab chunein)</label><input type="file" id="sf" accept="image/*" multiple class="inp">
+   <div id="sp" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+   <div class="mut" style="margin-top:6px">Sheet seedhi, poori aur roshni me ho. Bhejne ke liye internet chahiye.</div>
+   <div class="err" id="se" style="margin-top:6px"></div>
+   <div class="g2" style="margin-top:10px"><button class="btn" id="sx">Wapas</button><button class="btn pink" id="ss">Bhejo</button></div></div>`;
+  const setK=k=>{kind=k;$("#kd").className="btn"+(k==="delivery"?" pri":"");$("#kr").className="btn"+(k==="recovery"?" pri":"");
+   $("#kx").innerHTML=k==="delivery"?`<label class="lbl">Sheet number (agar photo me saaf na ho)</label><input class="inp" id="sn" placeholder="DS-0004" autocapitalize="characters">`
+    :`<label class="lbl">Kis boy ki recovery</label><select class="inp" id="sb"><option value="">— chunein —</option>${(sn.boys||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select><label class="lbl">Tareekh</label><input class="inp" type="date" id="sd" value="${today()}" max="${today()}">`};
+  $("#kd").onclick=()=>setK("delivery");$("#kr").onclick=()=>setK("recovery");setK("delivery");
+  $("#sf").onchange=async()=>{$("#se").textContent="";imgs=[];$("#sp").innerHTML=`<span class="mut">Photo tayyar ho rahi hai…</span>`;
+   try{for(const f of [...$("#sf").files].slice(0,6))imgs.push(await shrink(f));$("#sp").innerHTML=imgs.map(u=>`<img src="${u}" style="height:74px;border-radius:8px;border:1px solid var(--line)">`).join("")}
+   catch(e){imgs=[];$("#sp").innerHTML="";$("#se").textContent=e.message}};
+  $("#sx").onclick=()=>sheetsView();
+  $("#ss").onclick=async()=>{const b=$("#ss");$("#se").textContent="";
+   try{if(!imgs.length)throw new Error("Pehle photo chunein.");if(!ONLINE)throw new Error("Internet nahi. Photo bhejne ke liye internet chahiye.");
+    if(imgs.reduce((a,u)=>a+u.length,0)>6e6)throw new Error("Photos bohat bari hain. Kam pages chunein.");
+    const row={uid:uid(),kind,images:imgs};
+    if(kind==="delivery"){const n=$("#sn").value.trim();if(n)row.sheet_no=n}else{const bb=$("#sb").value;if(bb)row.boy_id=+bb;row.day=$("#sd").value||today()}
+    b.disabled=true;b.textContent="Bhej raha hoon…";const t=await tok();if(!t)throw new Error("Dobara login karein.");
+    const r=await tfetch(C.u+"/rest/v1/maly_photos",{method:"POST",headers:{...H(t),"Prefer":"return=minimal"},body:JSON.stringify(row)},90000);
+    if(!r.ok){let m="";try{m=(await r.json()).message||""}catch(x){}throw new Error("Photo cloud par nahi gayi ("+r.status+") "+m)}
+    toast("✔ Photo chali gayi · PC 2-4 minute me parhega");sheetsView()}
+   catch(e){$("#se").textContent=e.name==="AbortError"?"Internet bohat dheema hai. Dobara try karein.":e.message;b.disabled=false;b.textContent="Bhejo"}}};
+ reviewSheet=function(p){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const R=JSON.parse(JSON.stringify(p.result||{}));
+  const cdl=`<datalist id="cdl">${sn.customers.map(c=>`<option value="${esc(c.name+" · "+c.code)}"></option>`).join("")}</datalist>`;
+  const pickC=v=>sn.customers.find(c=>c.name+" · "+c.code===v);
+  const okBtn=`<button class="btn pri full" id="rok" style="margin-top:10px">OK · system me lagao</button>`;
+  if(R.kind==="delivery"){let all=false;(R.new_rows||[]).forEach(x=>{x.use=!!x.cid});
+   const tot=()=>{let g=0,e=0,c=0,bad=0;R.lines.concat((R.new_rows||[]).filter(x=>x.use)).forEach(l=>{for(const f of ["given","empty_back","cash"]){const v=l[f];if(v!=null&&(Number.isNaN(v)||v<0))bad++}g+=+l.given||0;e+=+l.empty_back||0;c+=+l.cash||0});
+    const uns=document.querySelectorAll("#rl .ni.u").length;
+    $("#rt").innerHTML=`Bottle di: <b>${num(g)}</b> · Khali wapas: <b>${num(e)}</b> · Cash: <b>${rs(c)}</b>${uns?`<div style="color:#8A5200;margin-top:4px">${uns} peele khane check karein (AI ko shak tha)</div>`:""}${bad?`<div class="err">${bad} number ghalat</div>`:""}`;return {g,e,c,bad}};
+   const draw=()=>{const L=R.lines.filter(l=>all||l.given!=null||l.empty_back!=null||l.cash!=null||(l.unsure||[]).length);const hid=R.lines.length-L.length;
+    const u=(l,f)=>(l.unsure||[]).some(x=>String(x).startsWith(f.split("_")[0]))?" u":"";
+    $("#rl").innerHTML=`<div class="row mut" style="font-size:12px"><span style="flex:1">Customer</span><span style="width:54px;text-align:center">Di</span><span style="width:54px;text-align:center">Khali</span><span style="width:70px;text-align:center">Cash</span></div>`+
+     (L.map(l=>`<div class="row"><div style="flex:1;min-width:0"><b style="font-size:14px">${l.no}. ${esc(l.name)}</b><div class="mut" style="font-size:12px">${esc(l.code)}</div></div><input class="ni${u(l,"given")}" data-l="${l.line_id}" data-f="given" inputmode="decimal" value="${nv(l.given)}"><input class="ni${u(l,"empty_back")}" data-l="${l.line_id}" data-f="empty_back" inputmode="decimal" value="${nv(l.empty_back)}"><input class="ni${u(l,"cash")}" style="width:70px" data-l="${l.line_id}" data-f="cash" inputmode="decimal" value="${nv(l.cash)}"></div>`).join("")||`<div class="mut" style="padding:8px 0">AI ko koi number nahi mila</div>`)+
+     (hid?`<button class="btn sm" id="rall" style="margin-top:8px">Baqi ${hid} khali lines bhi dikhao</button>`:"");
+    $("#rl").querySelectorAll(".ni").forEach(i=>i.oninput=()=>{const l=R.lines.find(x=>x.line_id==i.dataset.l);const v=i.value.trim();l[i.dataset.f]=v===""?null:parseFloat(v);i.classList.remove("u");tot()});
+    const ra=$("#rall");if(ra)ra.onclick=()=>{all=true;draw()};tot()};
+   app.innerHTML=cdl+`<div class="card"><button class="btn sm" id="rb">← Wapas</button><div style="margin-top:8px"><b style="font-size:18px">Delivery ${esc(R.no)}</b><div class="mut">${esc(R.boy)} · AI ne parha. Ghalat number theek karein, phir OK.</div></div>
+    <label class="lbl">Tareekh</label><input class="inp" type="date" id="rd" value="${esc(R.date)}" max="${today()}">${R.note?`<div class="mut" style="margin-top:6px">AI note: ${esc(R.note)}</div>`:""}</div>
+    <div class="card" style="padding:10px 12px"><div id="rl"></div></div>
+    ${(R.new_rows||[]).length?`<div class="card"><b>Sheet par hath se likhe naye naam</b><div class="mut">Customer chunein to wo bhi lag jayega, warna khali chhor dein.</div>${R.new_rows.map((x,k)=>`<div style="margin-top:8px"><div class="mut">Likha tha: <b>${esc(x.name)}</b> · di ${nv(x.given)||0} · khali ${nv(x.empty_back)||0} · cash ${nv(x.cash)||0}</div><input class="inp nr" list="cdl" data-k="${k}" value="${x.cid?esc(x.cname+" · "+x.ccode):""}" placeholder="Customer chunein"></div>`).join("")}</div>`:""}
+    <div class="card"><div id="rt"></div><div class="err" id="re" style="margin-top:6px"></div>${okBtn}</div>`;
+   document.querySelectorAll(".nr").forEach(i=>i.oninput=()=>{const x=R.new_rows[+i.dataset.k];const c=pickC(i.value);x.cid=c?c.id:null;x.use=!!c;tot()});
+   draw();
+   $("#rok").onclick=()=>{const t=tot();$("#re").textContent="";if(t.bad){$("#re").textContent="Kuch number ghalat hain.";return}
+    const ex=(R.new_rows||[]).filter(x=>x.use&&x.cid);const dupC=ex.find(x=>R.lines.some(l=>l.cid==x.cid));
+    if(dupC){$("#re").textContent=`${dupC.cname} sheet par pehle se hai. Us ki line me number likhein aur upar wala naya naam khali kar dein.`;return}
+    if(!confirm(`Delivery ${R.no}: ${num(t.g)} bottle, ${num(t.e)} khali, cash ${rs(t.c)}. System me lagaun?`))return;
+    const values={};R.lines.forEach(l=>values[l.line_id]=[nv(l.given),nv(l.empty_back),nv(l.cash)]);
+    done(p,{kind:"sheet",sheet_kind:"delivery",photo_uid:p.uid,sheet_id:R.sheet_id,date:$("#rd").value||R.date,values,extra:ex.map(x=>[x.cid,nv(x.given),nv(x.empty_back),nv(x.cash)]),amount:t.c,title:`Delivery ${R.no} · ${num(t.g)} bottle`})}}
+  else{R.rows=R.rows||[];R.rows.forEach(r=>{r.on=!!r.cid&&!r.dup});
+   const tot=()=>{const L=R.rows.filter(r=>r.on);const bad=L.filter(r=>!r.cid||!(r.received>0)).length;const s=L.reduce((a,r)=>a+(+r.received||0),0);
+    $("#rt").innerHTML=`<b>${L.length}</b> payment · kul <b>${rs(s)}</b>${bad?`<div class="err">${bad} line me customer ya raqam theek nahi</div>`:""}`;return {L,s,bad}};
+   const draw=()=>{$("#rl").innerHTML=R.rows.map((r,k)=>{const fl=[];if(!r.cid)fl.push(`customer nahi mila (likha: ${r.name||"?"})`);else if(r.how==="guess")fl.push(`naam ka andaza (likha: ${r.name||"?"})`);if(r.dup)fl.push("is din ye payment pehle se hai");if(r.unsure)fl.push("number saaf nahi");
+     return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="rc" data-k="${k}" ${r.on?"checked":""} style="width:22px;height:22px;flex:none"><div style="flex:1;min-width:0">${r.cid?`<b>${esc(r.cname)}</b> <span class="mut">${esc(r.ccode)}</span>`:`<input class="inp rn" list="cdl" data-k="${k}" placeholder="Customer chunein" style="min-height:40px">`}</div><input class="ni${r.unsure?" u":""}" style="width:84px" data-k="${k}" inputmode="decimal" value="${nv(r.received)}"></div>
+      <div class="mut" style="font-size:12px;margin-left:30px">${r.day?esc(r.day.split("-").reverse().join("-"))+" · ":""}${r.cid?"baqi "+rs(r.due):""}${fl.length?` <span class="flag">${fl.map(esc).join(" · ")}</span>`:""}</div></div>`}).join("")||`<div class="mut" style="padding:8px 0">AI ko koi raqam nahi mili</div>`;
+    $("#rl").querySelectorAll(".rc").forEach(i=>i.onchange=()=>{R.rows[+i.dataset.k].on=i.checked;tot()});
+    $("#rl").querySelectorAll(".ni").forEach(i=>i.oninput=()=>{const v=i.value.trim();R.rows[+i.dataset.k].received=v===""?0:parseFloat(v);i.classList.remove("u");tot()});
+    $("#rl").querySelectorAll(".rn").forEach(i=>i.onchange=()=>{const r=R.rows[+i.dataset.k];const c=pickC(i.value);if(c){r.cid=c.id;r.cname=c.name;r.ccode=c.code;r.due=c.balance;r.how="owner";r.on=true;draw()}});tot()};
+   app.innerHTML=cdl+`<div class="card"><button class="btn sm" id="rb">← Wapas</button><div style="margin-top:8px"><b style="font-size:18px">Recovery${R.collector?" · "+esc(R.collector):""}</b><div class="mut">AI ne parha. ✔ wali lines payment ban jayengi.</div></div>
+    <label class="lbl">Tareekh</label><input class="inp" type="date" id="rd" value="${esc(R.date)}" max="${today()}">${R.note?`<div class="mut" style="margin-top:6px">AI note: ${esc(R.note)}</div>`:""}</div>
+    <div class="card" style="padding:10px 12px"><div id="rl"></div></div><div class="card"><div id="rt"></div><div class="err" id="re" style="margin-top:6px"></div>${okBtn}</div>`;
+   draw();
+   $("#rok").onclick=()=>{const t=tot();$("#re").textContent="";if(!t.L.length){$("#re").textContent="Koi line ✔ nahi.";return}if(t.bad){$("#re").textContent="Har ✔ line me customer aur raqam chahiye.";return}
+    if(!confirm(`${t.L.length} payment, kul ${rs(t.s)}. System me lagaun?`))return;const day=$("#rd").value||R.date;
+    done(p,{kind:"sheet",sheet_kind:"recovery",photo_uid:p.uid,date:day,collector:R.collector||"",items:t.L.map(r=>({customer_id:r.cid,amount:+r.received,date:r.day||day})),amount:t.s,title:`Recovery${R.collector?" · "+R.collector:""} · ${t.L.length} payment`})}}
+  $("#rb").onclick=()=>sheetsView()};
+ const done=async(p,e)=>{e.uid="sh-"+String(p.uid).replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);e.made=new Date().toISOString();
+  if(!S.pending.some(x=>x.uid===e.uid))S.pending.push(e);save();
+  try{const t=await tok();if(t)await tfetch(C.u+"/rest/v1/maly_photos?uid=eq."+encodeURIComponent(p.uid),{method:"PATCH",headers:{...H(t),"Prefer":"return=minimal"},body:JSON.stringify({status:"confirmed",updated_at:new Date().toISOString()})},15000)}catch(x){}
+  toast("✔ OK ho gaya · PC 2 minute me lagayega");if(ONLINE)await sync();sheetsView()};
 }
 function render(){FORM=false;if(!S.snap){loginView();return}home()}
 window.addEventListener("online",tick);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
