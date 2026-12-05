@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18234F">
+<meta name="mobile-web-app-capable" content="yes">
+<title>MALY · Owner</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon192.png">
+<style>
+:root{--ind:#18234F;--pink:#D91B78;--grn:#159A61;--ink:#17213D;--mut:#68738D;--bg:#F3F5FA;--line:#E3E7F0;--red:#B0123F;--amb:#8A5200}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Poppins,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--ind);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.top h1{font-size:17px;margin:0;flex:1;line-height:1.2}.top small{display:block;font-weight:400;opacity:.8;font-size:12px}
+.net{font-size:12px;padding:3px 10px;border-radius:99px;white-space:nowrap;font-weight:600}.net.on{background:#159A61}.net.off{background:#D91B78}
+.wrap{padding:12px;display:flex;flex-direction:column;gap:10px;max-width:640px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.btn{border-radius:12px;padding:12px 14px;font-weight:600;background:#fff;border:1px solid var(--line);cursor:pointer;min-height:48px}
+.btn.pri{background:var(--ind);color:#fff;border-color:var(--ind)}.btn.pink{background:var(--pink);color:#fff;border-color:var(--pink)}.btn.grn{background:var(--grn);color:#fff;border-color:var(--grn)}
+.btn.full{width:100%}.btn:disabled{opacity:.5}.btn.sm{min-height:36px;padding:6px 10px;font-size:13px}
+.inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:48px}
+.lbl{font-size:13px;color:var(--mut);font-weight:600;margin:8px 0 4px;display:block}
+.err{color:var(--red);font-weight:600;font-size:14px}.mut{color:var(--mut);font-size:13px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.k{background:#F7F8FC;border-radius:12px;padding:10px}.k b{display:block;font-size:18px}.k span{font-size:12px;color:var(--mut)}
+.row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#E2F6EA;color:#13753F}.pill.bad{background:#FDE6EB;color:var(--red)}.pill.wa{background:#FFF1D6;color:var(--amb)}
+.drop{border:1px solid var(--line);border-radius:12px;max-height:260px;overflow:auto;background:#fff;margin-top:4px}.drop div{padding:10px 12px;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#17213D;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:50;max-width:90%}
+.bal{font-weight:700}.bal.due{color:var(--red)}.bal.adv{color:#13753F}
+</style>
+</head>
+<body>
+<div class="top"><h1>MALY Owner<small id="snapt">—</small></h1><span class="net off" id="net">Offline</span></div>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+const KEY="malyOwner";let S=load(),OFF="checking",ONLINE=false,BUSY=false,FORM=false;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{pending:[]}}catch(e){return {pending:[]}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Phone storage full!")}}
+const $=s=>document.querySelector(s);const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs=n=>"Rs "+Math.round(Number(n)||0).toLocaleString("en-US");const num=n=>(Math.round((Number(n)||0)*100)/100).toLocaleString("en-US");
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const uid=()=>Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+async function get(u,ms=4000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{credentials:"same-origin",signal:c.signal});const j=await r.json();return {s:r.status,j}}finally{clearTimeout(t)}}
+async function post(u,d,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(d),signal:c.signal});const j=await r.json();return {s:r.status,j}}finally{clearTimeout(t)}}
+function setNet(on){ONLINE=on;const n=$("#net");n.textContent=on?(CLOUD?"Online":"Shop WiFi"):"Offline";n.className="net "+(on?"on":"off")}
+const CLOUD=location.protocol==="https:";
+if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker.register(CLOUD?"./sw.js":"/owner-sw.js").then(r=>{OFF=navigator.serviceWorker.controller||r.active?"ready":"installing";render()}).catch(()=>{OFF="no";render()})}else OFF="no";
+
+async function check(){try{const r=await get("/api/info",3000);setNet(r.s===200);return r.s===200?r.j:null}catch(e){setNet(false);return null}}
+async function refresh(){const r=await get("/api/owner/snapshot",15000).catch(()=>null);if(!r)return false;if(r.s===401){S.needLogin=true;save();return false}
+ if(r.s===200&&!r.j.error){S.snap=r.j;S.needLogin=false;save();return true}return false}
+async function sync(){if(BUSY||!S.pending.length)return;BUSY=true;try{const r=await post("/api/owner/sync",{entries:S.pending});
+  if(r.s===401){S.needLogin=true;save();if(!FORM)render();toast("PIN dobara daalein, phir entries chali jayengi");return}
+  const res=(r.j&&r.j.results)||[];let okN=0,bad=[];
+  for(const x of res){const e=S.pending.find(p=>p.uid===x.uid);if(!e)continue;if(x.ok){okN++;S.pending=S.pending.filter(p=>p.uid!==x.uid);(S.done=S.done||[]).unshift({...e,ref:x.ref,at:new Date().toLocaleString()})}else{e.error=x.error;bad.push(e)}}
+  S.done=(S.done||[]).slice(0,30);save();if(okN)toast(`✔ ${okN} entries shop PC par chali gayin`);if(bad.length)toast(`${bad.length} entry nahi gayi, dekhein`);await refresh()}
+ catch(e){}finally{BUSY=false;if(!FORM)render()}}
+async function tick(){const i=await check();if(i&&S.snap&&!S.needLogin){if(S.pending.length)await sync();else if(!S.snapAt||Date.now()-S.snapAt>60000){if(await refresh())S.snapAt=Date.now(),save()}}if(!FORM)render()}
+
+function setupCard(){if(CLOUD)return OFF==="ready"?`<div class="card" style="border-color:#9BD8B4"><span class="pill">Offline ready</span> <span class="mut">Internet ke bagair bhi khulega.</span></div>`:"";if(OFF==="ready")return `<div class="card" style="border-color:#9BD8B4"><span class="pill">Offline ready</span> <span class="mut">Ye page WiFi ke bagair bhi khulega.</span></div>`;
+ const o=esc(location.origin);return `<div class="card" style="border-color:#F3A9BF"><b style="color:var(--red)">Ek dafa ki setting (offline ke liye)</b><div class="mut" style="line-height:1.6">1. Chrome me <b>chrome://flags</b> kholein<br>2. Search: <b>insecure origins treated as secure</b><br>3. Khane me <b style="user-select:all">${o}</b> likhein aur <b>Enabled</b> karein<br>4. <b>Relaunch</b> dabayein, phir shop WiFi par ye page dobara kholein.<br>Phir ye dabba hara ho jayega.</div></div>`}
+
+async function loginView(){const i=await check();const app=$("#app");
+ if(!i){app.innerHTML=`<div class="card"><b>Pehli dafa shop WiFi par login karein</b><div class="mut">Mobile ko shop WiFi se jorein aur page dobara kholein.</div></div>`+(S.pending.length?pendingCard():"");return}
+ app.innerHTML=setupCard()+`<div class="card"><b>Owner login</b><label class="lbl">User</label><select class="inp" id="lu">${(i.users||[]).map(u=>`<option>${esc(u)}</option>`).join("")}</select><label class="lbl">PIN</label><input class="inp" id="lp" type="password" inputmode="numeric"><div class="err" id="le"></div><button class="btn pri full" id="lg" style="margin-top:10px">Log in</button></div>`;
+ $("#lg").onclick=async()=>{$("#le").textContent="";try{const r=await post("/api/login",{name:$("#lu").value,pin:$("#lp").value});if(r.s!==200||r.j.error)throw new Error(r.j.error||"Login nahi hua");
+  S.needLogin=false;S.user=r.j.user&&r.j.user.name;save();if(!await refresh())throw new Error("Login ho gaya lekin data nahi aaya. Dobara try karein.");S.snapAt=Date.now();save();if(S.pending.length)await sync();render()}catch(e){$("#le").textContent=e.message}}}
+
+function pendingCard(){if(!S.pending.length)return "";return `<div class="card" style="border-color:#F3C98A;background:#FFF9EE"><b>${S.pending.length} entries mobile me jama</b> <span class="mut">${CLOUD?"internet aate hi khud chali jayengi":"shop WiFi par khud chali jayengi"}</span>
+ ${S.pending.map(e=>`<div class="row"><div style="flex:1"><b>${esc(e.title)}</b><div class="mut">${esc(e.date)}${e.error?` · <span style="color:var(--red)">${esc(e.error)}</span>`:""}</div></div><b>${e.amount!=null?rs(e.amount):""}</b><button class="btn sm" data-del="${e.uid}">✖</button></div>`).join("")}
+ <button class="btn grn full" id="syn" style="margin-top:8px" ${ONLINE?"":"disabled"}>${ONLINE?"Abhi bhejo":"WiFi ka intezar…"}</button></div>`}
+
+function home(){FORM=false;const app=$("#app");const sn=S.snap;if(!sn){loginView();return}
+ $("#snapt").textContent=(CLOUD?"Shop PC: ":"Data: ")+sn.made+(S.user?" · "+S.user:"");const d=sn.dash||{};
+ app.innerHTML=setupCard()+(S.needLogin?`<div class="card" style="border-color:#F3A9BF"><b>Login ka waqt khatam</b><div class="mut">Offline kaam chalta rahega. Entries bhejne ke liye ${CLOUD?"dobara login karein":"shop WiFi par PIN dobara daalein"}.</div>${ONLINE?`<button class="btn pri full" id="relog" style="margin-top:8px">${CLOUD?"Login":"PIN daalein"}</button>`:""}</div>`:"")+pendingCard()+
+ `<div class="g2"><button class="btn pink" id="bp">💵 Payment</button><button class="btn pri" id="bs">🛒 Sale</button><button class="btn" id="be">🧾 Kharcha</button><button class="btn" id="ba" style="border-color:#E0A64B;color:#8A5200">👤 Advance</button><button class="btn" id="bpl" style="grid-column:1/-1">🛠 Plant ka kaam (CIP, filter, minerals)</button></div>
+ <div class="card"><b>Aaj (data ${esc(sn.made)} tak)</b><div class="g3" style="margin-top:8px"><div class="k"><span>Sale</span><b>${rs(d.sales)}</b></div><div class="k"><span>Wasooli</span><b>${rs(d.collections)}</b></div><div class="k"><span>Kharcha</span><b>${rs(d.expenses)}</b></div></div>
+ <div class="g2" style="margin-top:8px"><div class="k"><span>Market me baqi</span><b style="color:var(--red)">${rs(d.due)}</b></div><div class="k"><span>Is mahine</span><b>${rs(d.month_sales)}</b></div></div></div>
+ ${cashCard(sn)}
+ <div class="card"><b>Customers</b> <span class="mut">tap = khata</span><input class="inp" id="cq" placeholder="Naam, code, area ya mobile" style="margin-top:8px"><div id="cl"></div></div>
+ ${(S.done||[]).length?`<div class="card"><b>Bheji ja chuki</b>${S.done.slice(0,8).map(e=>`<div class="row"><div style="flex:1">${esc(e.title)}<div class="mut">${esc(e.ref||"")}</div></div><span class="pill">✔</span></div>`).join("")}</div>`:""}
+ <button class="btn full" id="lo">Log out</button>`;
+ const drawC=()=>{const q=$("#cq").value.trim().toLowerCase();const L=sn.customers.filter(c=>!q||`${c.name} ${c.code} ${c.area} ${c.mobile}`.toLowerCase().includes(q)).slice(0,40);
+  $("#cl").innerHTML=L.map(c=>`<div class="row" data-cv="${c.id}" style="cursor:pointer"><div style="flex:1"><b>${esc(c.name)}</b><div class="mut">${esc(c.code)} · ${esc(c.area)}</div></div><span class="bal ${c.balance>0?"due":"adv"}">${c.balance<0?"Adv "+rs(-c.balance):rs(c.balance)}</span></div>`).join("")||`<div class="mut" style="padding:8px 0">Koi nahi mila</div>`;
+  $("#cl").querySelectorAll("[data-cv]").forEach(r=>r.onclick=()=>custView(sn.customers.find(c=>c.id==r.dataset.cv)))};
+ $("#cq").oninput=drawC;drawC();
+ app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Ye entry hata dein? (abhi shop par nahi gayi)"))return;S.pending=S.pending.filter(p=>p.uid!==b.dataset.del);save();render()});
+ const sy=$("#syn");if(sy)sy.onclick=()=>sync();const rl=$("#relog");if(rl)rl.onclick=()=>loginView();
+ $("#bp").onclick=()=>form("payment");$("#bs").onclick=()=>form("sale");$("#be").onclick=()=>form("expense");$("#ba").onclick=()=>form("advance");$("#bpl").onclick=()=>formPlant();
+ $("#lo").onclick=async()=>{if(S.pending.length&&!confirm("Jama entries abhi nahi gayin. Phir bhi log out?"))return;try{if(CLOUD){S.tok=null}else await post("/api/logout",{})}catch(e){}S.needLogin=false;S.snap=null;save();render()}}
+
+function custPicker(el,onPick,allowWalk){const sn=S.snap;el.innerHTML=`<input class="inp" placeholder="${allowWalk?"Walk-in (ya naam likh kar chunein)":"Customer ka naam"}"><div class="drop" hidden></div><div class="mut" id="cpk"></div>`;
+ const i=el.querySelector("input"),dr=el.querySelector(".drop");
+ i.oninput=()=>{const q=i.value.trim().toLowerCase();if(!q){dr.hidden=true;onPick(null);return}const L=sn.customers.filter(c=>`${c.name} ${c.code} ${c.area} ${c.mobile}`.toLowerCase().includes(q)).slice(0,25);
+  dr.hidden=false;dr.innerHTML=L.map(c=>`<div data-c="${c.id}"><b>${esc(c.name)}</b> <span class="mut">${esc(c.code)} · baqi ${rs(c.balance)}</span></div>`).join("")||`<div class="mut">Koi nahi mila${allowWalk?" · walk-in rahega":""}</div>`;
+  dr.querySelectorAll("[data-c]").forEach(x=>x.onclick=()=>{const c=sn.customers.find(z=>z.id==x.dataset.c);i.value=c.name;dr.hidden=true;onPick(c)})}}
+
+function form(kind,pre){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");let cust=null;
+ const T={payment:"💵 Payment wasooli",sale:"🛒 Sale",expense:"🧾 Kharcha",advance:"👤 Advance (staff / boy)"}[kind];
+ app.innerHTML=`<div class="card"><b style="font-size:18px">${T}</b><div class="mut">${CLOUD?"Internet par cloud se shop PC par lag jayegi.":"Mobile me jama hogi, shop WiFi par PC par lag jayegi."}</div>
+ <label class="lbl">Tareekh</label><input class="inp" type="date" id="fd" value="${today()}" max="${today()}">
+ ${kind==="advance"?`<label class="lbl">Kis ko</label><select class="inp" id="fw"><option value="">— chunein —</option>${(sn.staff||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select><label class="lbl">Wajah</label><input class="inp" id="fy" placeholder="maslan ghar ka kharcha"><div class="mut" style="margin-top:4px">Agli salary me khud kategi.</div>`
+  :kind!=="expense"?`<label class="lbl">${kind==="sale"?"Grahak":"Customer"}</label><div id="fc"></div>`:`<label class="lbl">Kharche ki qisam</label><select class="inp" id="fk">${sn.categories.map(c=>`<option>${esc(c)}</option>`).join("")}</select><label class="lbl">Delivery boy (agar us ka kharcha hai)</label><select class="inp" id="fb"><option value="">— koi nahi —</option>${(sn.boys||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select><label class="lbl">Tafseel</label><input class="inp" id="fx" placeholder="maslan petrol, generator">`}
+ ${kind==="sale"?`<label class="lbl">Product</label><select class="inp" id="fp">${sn.products.map(p=>`<option value="${p.id}" data-pr="${p.price}">${esc(p.name)}</option>`).join("")}</select>
+  <div class="g2"><div><label class="lbl">Tadad</label><input class="inp" id="fq" inputmode="decimal" value="1"></div><div><label class="lbl">Rate</label><input class="inp" id="fr" inputmode="decimal"></div></div>
+  <div id="ft" style="font-weight:700;margin-top:8px"></div><label class="lbl">Cash liya</label><input class="inp" id="fa" inputmode="decimal">`:`<label class="lbl">Raqam (Rs)</label><input class="inp" id="fa" inputmode="decimal" style="font-size:20px;font-weight:700">`}
+ <label class="lbl">Note</label><input class="inp" id="fn" placeholder="optional"><div class="err" id="fe" style="margin-top:6px"></div>
+ <div class="g2" style="margin-top:10px"><button class="btn" id="fx2">Wapas</button><button class="btn pink" id="fs">Jama karo</button></div></div>`;
+ if(kind==="payment"||kind==="sale"){custPicker($("#fc"),c=>{cust=c},kind==="sale");if(pre){cust=pre;$("#fc input").value=pre.name}}
+ if(kind==="sale"){const setR=()=>{$("#fr").value=$("#fp").selectedOptions[0].dataset.pr;tot()};const tot=()=>{const t=(parseFloat($("#fq").value)||0)*(parseFloat($("#fr").value)||0);$("#ft").textContent="Total: "+rs(t);$("#fa").value=t?String(t):""};
+  $("#fp").onchange=setR;$("#fq").oninput=tot;$("#fr").oninput=tot;setR()}
+ $("#fx2").onclick=()=>render();
+ $("#fs").onclick=()=>{$("#fe").textContent="";try{const date=$("#fd").value||today();const note=$("#fn").value.trim();let e;
+  if(kind==="payment"){if(!cust)throw new Error("Customer chunein.");const a=parseFloat($("#fa").value);if(!(a>0))throw new Error("Raqam likhein.");
+   e={kind,customer_id:cust.id,amount:a,date,note,title:`Payment · ${cust.name}`};cust.balance-=a}
+  else if(kind==="expense"){const a=parseFloat($("#fa").value);if(!(a>0))throw new Error("Raqam likhein.");const bo=$("#fb").selectedOptions[0];e={kind,category:$("#fk").value,boy_id:$("#fb").value,description:$("#fx").value.trim(),amount:a,date,note,title:`Kharcha · ${$("#fk").value}${$("#fb").value?" · "+bo.textContent:""}`}}
+  else if(kind==="advance"){const a=parseFloat($("#fa").value);if(!$("#fw").value)throw new Error("Kis ko advance di, chunein.");if(!(a>0))throw new Error("Raqam likhein.");const wo=$("#fw").selectedOptions[0];e={kind,staff:$("#fw").value,reason:$("#fy").value.trim(),amount:a,date,note,title:`Advance · ${wo.textContent}`}}
+  else{const q=parseFloat($("#fq").value),r=parseFloat($("#fr").value);if(!(q>0))throw new Error("Tadad likhein.");if(!(r>=0))throw new Error("Rate likhein.");const t=q*r;const paid=Math.min(parseFloat($("#fa").value)||0,t);
+   if(!cust&&paid<t-0.005)throw new Error("Walk-in ka udhaar nahi. Pura cash likhein ya customer chunein.");
+   const p=sn.products.find(x=>x.id==$("#fp").value);e={kind,customer_id:cust?cust.id:null,name:cust?"":$("#fc input").value.trim(),lines:[{product_id:p.id,qty:q,price:r}],paid,amount:t,date,note,title:`Sale · ${cust?cust.name:"Walk-in"} · ${num(q)} × ${p.name}`};if(cust)cust.balance+=t-paid}
+  e.uid=uid();e.made=new Date().toISOString();S.pending.push(e);save();toast("✔ Jama ho gayi"+(ONLINE?" · bhej raha hoon":""));render();if(ONLINE)sync()}catch(x){$("#fe").textContent=x.message}}}
+
+function pendingCash(){let v=0;for(const e of S.pending){if(e.kind==="payment")v+=e.amount;else if(e.kind==="sale")v+=e.paid||0;else if(e.kind==="expense"||e.kind==="advance")v-=e.amount}return v}
+function cashCard(sn){const c=sn.cash;if(!c)return "";const pc=pendingCash();
+ return `<div class="card"><b>💰 Aaj ka cash</b> <span class="mut">(data ${esc(sn.made)} tak, sirf cash)</span>
+ ${c.rows.map(r=>`<div class="row"><span style="flex:1">${esc(r.d)}</span><b style="color:${r.t==="IN"?"#13753F":"var(--red)"}">${r.t==="IN"?"+":"−"} ${rs(r.a)}</b></div>`).join("")||`<div class="mut" style="padding:6px 0">Aaj abhi koi cash entry nahi</div>`}
+ <div class="row" style="font-size:17px"><b style="flex:1">Galle me hona chahiye</b><b>${rs(c.net)}</b></div>
+ ${pc?`<div class="mut">Mobile ki jama entries mila kar: <b>${rs(c.net+pc)}</b></div>`:""}<div class="mut">Subah ka cash (opening) is me shamil nahi.</div></div>`}
+function custView(c){FORM=true;window.scrollTo(0,0);const app=$("#app");const sn=S.snap;
+ const msg=c.balance>0?`Assalam o Alaikum ${c.name},\nMALY Water: aap ka baqi Rs ${Math.round(c.balance).toLocaleString("en-US")} hai.\nMehrbani kar ke jald ada kar dein. Shukriya.`:`Assalam o Alaikum ${c.name},\nMALY Water: aap ka hisaab saaf hai${c.balance<0?` (advance Rs ${Math.round(-c.balance).toLocaleString("en-US")})`:""}. Shukriya.`;
+ app.innerHTML=`<div class="card"><button class="btn sm" id="cvb">← Wapas</button>
+ <div style="margin-top:8px"><b style="font-size:19px">${esc(c.name)}</b><div class="mut">${esc(c.code)} · ${esc(c.area)} · ${esc(c.mobile)}</div></div>
+ <div class="g3" style="margin-top:10px"><div class="k"><span>Baqi</span><b class="bal ${c.balance>0?"due":"adv"}">${c.balance<0?"Adv "+rs(-c.balance):rs(c.balance)}</b></div><div class="k"><span>Bottlein paas</span><b>${num(c.held)}</b></div><div class="k"><span>Aakhri payment</span><b style="font-size:14px">${c.last_pay?esc(c.last_pay.split("-").reverse().join("-")):"—"}</b></div></div>
+ <div class="g2" style="margin-top:10px">${c.wa?`<a class="btn grn" style="text-align:center;text-decoration:none" href="https://wa.me/${esc(c.wa)}?text=${encodeURIComponent(msg)}" target="_blank">WhatsApp</a>`:`<button class="btn" disabled>WhatsApp (number nahi)</button>`}<button class="btn pink" id="cvp">💵 Payment</button></div>
+ <div class="mut" style="margin-top:6px">Data ${esc(sn.made)} tak</div></div>
+ <div class="card"><b>Aakhri entries</b>${(c.led||[]).map(l=>`<div class="row"><div style="flex:1">${l.k==="sale"?`Bill #${esc(l.r)} · ${num(l.q)} bottle`:`Payment${l.r?" · "+esc(l.r):""}`}<div class="mut">${esc(l.d.split("-").reverse().join("-"))}${l.k==="sale"&&l.p?` · cash ${rs(l.p)}`:""}</div></div><b style="color:${l.k==="sale"?"inherit":"#13753F"}">${l.k==="sale"?rs(l.a):"− "+rs(l.a)}</b></div>`).join("")||`<div class="mut" style="padding:8px 0">Koi entry nahi</div>`}</div>`;
+ $("#cvb").onclick=()=>render();$("#cvp").onclick=()=>form("payment",c)}
+function formPlant(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const items=sn.plant_items||[];
+ const REL={"CIP":["chemical"],"Filter change":["filter"],"Mineral dosing":["mineral"],"Antiscalant":["chemical"],"Backwash":[],"Tank safai":[],"Other":["mineral","chemical","filter","other"]};
+ app.innerHTML=`<div class="card"><b style="font-size:18px">🛠 Plant ka kaam</b><div class="mut">Mobile me jama hoga, shop WiFi par PC par lag jayega.</div>
+ <label class="lbl">Tareekh</label><input class="inp" type="date" id="pd" value="${today()}" max="${today()}">
+ <label class="lbl">Kaam</label><select class="inp" id="pw">${(sn.plant_works||[]).map(w=>`<option>${esc(w)}</option>`).join("")}</select>
+ <label class="lbl">Kya aur kitna laga <label style="font-weight:400"><input type="checkbox" id="pall"> sab</label></label><div id="pi"></div>
+ <label class="lbl">Kis ne kiya</label><input class="inp" id="pb" placeholder="Naam"><label class="lbl">Note</label><input class="inp" id="pn" placeholder="optional">
+ <div class="err" id="pe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="px">Wapas</button><button class="btn pink" id="ps">Jama karo</button></div></div>`;
+ const draw=()=>{const k=REL[$("#pw").value]||[];const L=items.filter(i=>$("#pall").checked||k.includes(i.kind));
+  $("#pi").innerHTML=L.length?L.map(i=>`<div class="row"><span style="flex:1">${esc(i.name)}</span><input class="inp pq" data-i="${i.id}" inputmode="decimal" placeholder="0" style="width:90px;min-height:42px;text-align:right"><span class="mut" style="width:44px">${esc(i.unit)}</span></div>`).join(""):`<div class="mut">Is kaam me koi cheez nahi lagti</div>`};
+ $("#pw").onchange=draw;$("#pall").onchange=draw;draw();$("#px").onclick=()=>render();
+ $("#ps").onclick=()=>{const used=[...document.querySelectorAll(".pq")].filter(i=>parseFloat(i.value)>0).map(i=>({item_id:+i.dataset.i,qty:parseFloat(i.value)}));
+  const w=$("#pw").value;const names=used.map(u=>{const it=items.find(x=>x.id===u.item_id);return `${it.name} ${num(u.qty)} ${it.unit}`}).join(", ");
+  S.pending.push({uid:uid(),made:new Date().toISOString(),kind:"plant",date:$("#pd").value||today(),work:w,used,done_by:$("#pb").value.trim(),note:$("#pn").value.trim(),title:`Plant · ${w}${names?" · "+names:""}`});
+  save();toast("✔ Jama ho gaya"+(ONLINE?" · bhej raha hoon":""));render();if(ONLINE)sync()}}
+/* ---------- cloud mode (https page, data through Supabase) ---------- */
+if(CLOUD){
+ const CK="malyCloud";let C={};try{C=JSON.parse(localStorage.getItem(CK))||{}}catch(e){}
+ const hp=new URLSearchParams(location.hash.slice(1));if(hp.get("u")&&hp.get("k")){C={u:hp.get("u").replace(/\/+$/,""),k:hp.get("k")};localStorage.setItem(CK,JSON.stringify(C));history.replaceState(null,"",location.pathname)}
+ const H=(tok)=>({"apikey":C.k,"Content-Type":"application/json",...(tok?{"Authorization":"Bearer "+tok}:{})});
+ const tfetch=async(u,o={},ms=12000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(t)}};
+ const tok=async()=>{if(!S.tok)return null;if(Date.now()<S.tok.exp-60000)return S.tok.access;
+  const r=await tfetch(C.u+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:H(),body:JSON.stringify({refresh_token:S.tok.refresh})});
+  if(!r.ok){S.needLogin=true;save();return null}const j=await r.json();S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:S.tok.email};save();return S.tok.access};
+ check=async function(){if(!C.u){setNet(false);return null}try{const r=await tfetch(C.u+"/auth/v1/health",{headers:H()},5000);setNet(r.ok);return r.ok?{}:null}catch(e){setNet(false);return null}};
+ refresh=async function(){try{const t=await tok();if(!t){S.needLogin=true;save();return false}
+  const r=await tfetch(C.u+"/rest/v1/maly_snapshot?id=eq.1&select=data,updated_at",{headers:H(t)},20000);if(r.status===401){S.needLogin=true;save();return false}
+  const j=await r.json();if(!Array.isArray(j)||!j.length)return false;S.snap=j[0].data;S.snap.pushed=j[0].updated_at;S.needLogin=false;save();return true}catch(e){return false}};
+ sync=async function(){if(BUSY||!S.pending.length)return;BUSY=true;try{const t=await tok();if(!t){if(!FORM)render();toast("Dobara login karein, phir entries chali jayengi");return}
+  const rows=S.pending.map(e=>({uid:e.uid,kind:e.kind,payload:e}));
+  const r=await tfetch(C.u+"/rest/v1/maly_entries",{method:"POST",headers:{...H(t),"Prefer":"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(rows)},20000);
+  if(r.status===401){S.needLogin=true;save();return}if(!r.ok){toast("Cloud ne entry nahi li ("+r.status+")");return}
+  const n=S.pending.length;for(const e of S.pending)(S.done=S.done||[]).unshift({...e,ref:"cloud par · shop PC 2 minute me lagayega",at:new Date().toLocaleString()});
+  S.pending=[];S.done=S.done.slice(0,30);save();toast(`✔ ${n} entries cloud par chali gayin`);await refresh()}catch(e){}finally{BUSY=false;if(!FORM)render()}};
+ loginView=async function(){const app=$("#app");
+  if(!C.u){app.innerHTML=`<div class="card"><b>Link adhoora hai</b><div class="mut">Shop PC par MALY → Settings → Cloud se poora link kholein.</div></div>`;return}
+  app.innerHTML=setupCard()+`<div class="card"><b>Owner login</b><div class="mut">Wahi email aur password jo Supabase me banaya tha.</div><label class="lbl">Email</label><input class="inp" id="le1" type="email" autocomplete="username" value="${esc((S.tok&&S.tok.email)||S.email||"")}"><label class="lbl">Password</label><input class="inp" id="lp" type="password" autocomplete="current-password"><div class="err" id="le"></div><button class="btn pri full" id="lg" style="margin-top:10px">Log in</button></div>`+(S.pending.length?pendingCard():"");
+  $("#lg").onclick=async()=>{$("#le").textContent="";try{const em=$("#le1").value.trim();const r=await tfetch(C.u+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email:em,password:$("#lp").value})});
+   const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||"Email ya password ghalat");
+   S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:em};S.email=em;S.user=em.split("@")[0];S.needLogin=false;save();
+   if(!await refresh())throw new Error("Login ho gaya lekin data nahi mila. Kya shop PC ne cloud par data bheja hai? (Settings → Cloud)");S.snapAt=Date.now();save();if(S.pending.length)await sync();render()}catch(e){$("#le").textContent=e.message}}};
+}
+function render(){FORM=false;if(!S.snap){loginView();return}home()}
+window.addEventListener("online",tick);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
+render();tick();setInterval(tick,30000);
+</script>
+</body>
+</html>
