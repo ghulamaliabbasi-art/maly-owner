@@ -170,6 +170,8 @@ if(CLOUD){
   if(!r.ok){S.needLogin=true;save();return null}const j=await r.json();S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:S.tok.email};save();return S.tok.access};
  check=async function(){if(!C.u){setNet(false);return null}try{const r=await tfetch(C.u+"/auth/v1/health",{headers:H()},5000);setNet(r.ok);return r.ok?{}:null}catch(e){setNet(false);return null}};
  refresh=async function(){try{const t=await tok();if(!t){S.needLogin=true;save();return false}
+  if(S.snap&&S.snap.pushed){const q=await tfetch(C.u+"/rest/v1/maly_snapshot?id=eq.1&select=updated_at",{headers:H(t)},10000);if(q.status===401){S.needLogin=true;save();return false}
+   const qj=await q.json();if(Array.isArray(qj)&&qj.length&&qj[0].updated_at===S.snap.pushed){S.needLogin=false;return true}}
   const r=await tfetch(C.u+"/rest/v1/maly_snapshot?id=eq.1&select=data,updated_at",{headers:H(t)},20000);if(r.status===401){S.needLogin=true;save();return false}
   const j=await r.json();if(!Array.isArray(j)||!j.length)return false;S.snap=j[0].data;S.snap.pushed=j[0].updated_at;S.needLogin=false;save();return true}catch(e){return false}};
  sync=async function(){if(BUSY||!S.pending.length)return;BUSY=true;try{const t=await tok();if(!t){if(!FORM)render();toast("Dobara login karein, phir entries chali jayengi");return}
