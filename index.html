@@ -34,6 +34,7 @@ body.hasnav{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin:10px 0 4px}.bars div{flex:1;background:#AFC2EC;border-radius:3px 3px 0 0;cursor:pointer}.bars div.t{background:var(--pink)}.bars div.sel{background:var(--ind)}
 .prog{height:8px;background:#EEF1F6;border-radius:4px;overflow:hidden}.prog div{height:100%;border-radius:4px;background:var(--grn)}.prog.thin{height:5px;margin-top:4px}
 .tap{cursor:pointer}
+a.btn{color:var(--ink)}a.btn.grn,a.btn.pri,a.btn.pink{color:#fff}
 .btn.full{width:100%}.btn:disabled{opacity:.5}.btn.sm{min-height:36px;padding:6px 10px;font-size:13px}
 .inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:48px}
 .lbl{font-size:13px;color:var(--mut);font-weight:600;margin:8px 0 4px;display:block}
@@ -52,7 +53,7 @@ body.hasnav{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 <div class="wrap" id="app"></div>
 <script>
 "use strict";
-let sheetsView=null,sendSheet=null,reviewSheet=null;
+let sheetsView=null,sendSheet=null,reviewSheet=null,entryResult=null,doneStatus=null;
 const KEY="malyOwner";let S=load(),OFF="checking",ONLINE=false,BUSY=false,FORM=false;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||{pending:[]}}catch(e){return {pending:[]}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Phone storage full!")}}
@@ -73,10 +74,10 @@ async function refresh(){const r=await get("/api/owner/snapshot",15000).catch(()
 async function sync(){if(BUSY||!S.pending.length)return;BUSY=true;try{const r=await post("/api/owner/sync",{entries:S.pending});
   if(r.s===401){S.needLogin=true;save();if(!FORM)render();toast("PIN dobara daalein, phir entries chali jayengi");return}
   const res=(r.j&&r.j.results)||[];let okN=0,bad=[];
-  for(const x of res){const e=S.pending.find(p=>p.uid===x.uid);if(!e)continue;if(x.ok){okN++;S.pending=S.pending.filter(p=>p.uid!==x.uid);(S.done=S.done||[]).unshift({...e,ref:x.ref,at:new Date().toLocaleString()})}else{e.error=x.error;bad.push(e)}}
+  for(const x of res){const e=S.pending.find(p=>p.uid===x.uid);if(!e)continue;if(x.file)FILES[x.uid]=x.file;if(x.ok){okN++;S.pending=S.pending.filter(p=>p.uid!==x.uid);const{pin,...k}=e;(S.done=S.done||[]).unshift({...k,ref:x.ref,at:new Date().toLocaleString()})}else{e.error=x.error;delete e.pin;bad.push(e)}}
   S.done=(S.done||[]).slice(0,30);save();if(okN)toast(`✔ ${okN} entries shop PC par chali gayin`);if(bad.length)toast(`${bad.length} entry nahi gayi, dekhein`);await refresh()}
  catch(e){}finally{BUSY=false;if(!FORM)render()}}
-async function tick(){const i=await check();if(i&&S.snap&&!S.needLogin){if(S.pending.length)await sync();else if(!S.snapAt||Date.now()-S.snapAt>60000){if(await refresh())S.snapAt=Date.now(),save()}}if(!FORM&&rkey()!==LASTK)render()}
+async function tick(){const i=await check();if(i&&S.snap&&!S.needLogin){if(doneStatus)try{await doneStatus()}catch(e){}if(S.pending.length)await sync();else if(!S.snapAt||Date.now()-S.snapAt>60000){if(await refresh())S.snapAt=Date.now(),save()}}if(!FORM&&rkey()!==LASTK)render()}
 
 function setupCard(){if(CLOUD)return OFF==="ready"?`<div class="card" style="border-color:#9BD8B4"><span class="pill">Offline ready</span> <span class="mut">Internet ke bagair bhi khulega.</span></div>`:"";if(OFF==="ready")return `<div class="card" style="border-color:#9BD8B4"><span class="pill">Offline ready</span> <span class="mut">Ye page WiFi ke bagair bhi khulega.</span></div>`;
  const o=esc(location.origin);return `<div class="card" style="border-color:#F3A9BF"><b style="color:var(--red)">Ek dafa ki setting (offline ke liye)</b><div class="mut" style="line-height:1.6">1. Chrome me <b>chrome://flags</b> kholein<br>2. Search: <b>insecure origins treated as secure</b><br>3. Khane me <b style="user-select:all">${o}</b> likhein aur <b>Enabled</b> karein<br>4. <b>Relaunch</b> dabayein, phir shop WiFi par ye page dobara kholein.<br>Phir ye dabba hara ho jayega.</div></div>`}
@@ -107,13 +108,14 @@ function setNav(){let n=$("#nav");if(!n){n=document.createElement("nav");n.id="n
  n.querySelectorAll("button").forEach(b=>b.onclick=()=>{TAB=b.dataset.t;window.scrollTo(0,0);render()})}
 function topInfo(){const sn=S.snap;$("#snapt").textContent=(CLOUD?"Shop PC: ":"Data: ")+sn.made+(S.user?" · "+S.user:"")}
 function loginCard(){return S.needLogin?`<div class="card" style="border-color:#F3A9BF"><b>Login ka waqt khatam</b><div class="mut">Offline kaam chalta rahega. Entries bhejne ke liye ${CLOUD?"dobara login karein":"shop WiFi par PIN dobara daalein"}.</div>${ONLINE?`<button class="btn pri full" id="relog" style="margin-top:8px">${CLOUD?"Login":"PIN daalein"}</button>`:""}</div>`:""}
-function doneCard(){return (S.done||[]).length?`<div class="card"><b>Bheji ja chuki</b>${S.done.slice(0,8).map(e=>`<div class="row"><div style="flex:1;min-width:0">${esc(e.title)}<div class="mut">${esc(e.ref||"")}</div></div><span class="pill">✔</span></div>`).join("")}</div>`:""}
+function doneCard(){return (S.done||[]).length?`<div class="card"><b>Bheji ja chuki</b>${S.done.slice(0,8).map(e=>`<div class="row"><div style="flex:1;min-width:0">${esc(e.title)}<div class="mut" style="${e.bad?"color:var(--red)":""}">${esc(e.ref||"")}</div></div><span class="pill ${e.bad?"bad":e.wait?"wa":""}">${e.bad?"✖":e.wait?"…":"✔"}</span></div>`).join("")}</div>`:""}
 function bindCommon(){const app=$("#app");
  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(!confirm("Ye entry hata dein? (abhi shop par nahi gayi)"))return;S.pending=S.pending.filter(p=>p.uid!==b.dataset.del);save();render()});
  const sy=$("#syn");if(sy)sy.onclick=()=>sync();const rl=$("#relog");if(rl)rl.onclick=()=>loginView();
  const lo=$("#lo");if(lo)lo.onclick=async()=>{if(S.pending.length&&!confirm("Jama entries abhi nahi gayin. Phir bhi log out?"))return;try{if(CLOUD){S.tok=null}else await post("/api/logout",{})}catch(e){}S.needLogin=false;S.snap=null;save();render()};
  app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go))}
-function go(k){if(k==="sheet"){if(sheetsView)sheetsView();return}if(k==="plant")return formPlant();form(k)}
+function go(k){if(k==="sheet"){if(sheetsView)sheetsView();return}
+ const F={plant:formPlant,custnew:()=>custForm(),stmt:()=>stmtForm(),boycust:boyCust,lists:listsView,plantv:plantView,mksheet:sheetMake,salary:salaryView};if(F[k])return F[k]();form(k)}
 function repSum(a,b){const R=S.snap.rep||{days:[]};const o={s:0,b:0,p:0,c:0,e:0,n:0};for(const x of R.days)if(x[0]>=a&&x[0]<=b){o.s+=x[1];o.b+=x[2];o.p+=x[3];o.c+=x[4];o.e+=x[5];o.n+=x[6]}o.in=o.p+o.c;return o}
 const chg=(v,p,what,bad)=>{if(p==null)return "";const good=x=>(x>=0)!==!!bad;if(!p)return v?`<i class="${good(1)?"up":"dn"}">▲ ${what} 0 tha</i>`:"";const k=Math.round((v-p)/p*100);return `<i class="${good(k)?"up":"dn"}">${k>=0?"▲":"▼"} ${Math.abs(k)}% ${what} se</i>`};
 
@@ -146,10 +148,12 @@ function custTab(){const sn=S.snap;const app=$("#app");topInfo();
  $("#cq").oninput=draw;document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{CF=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));draw()});draw()}
 
 function entryTab(){const app=$("#app");topInfo();
- const T=[["payment","💵","Payment wasooli","Customer se raqam"],["sale","🛒","Sale","Bottle bechi"],["expense","🧾","Kharcha","Petrol, bijli, boy"],["advance","👤","Advance","Staff ya boy ko"],["plant","🛠","Plant ka kaam","CIP, filter, minerals"]];
- if(CLOUD)T.push(["sheet","📷","Sheet ki photo","Delivery / recovery"]);
- app.innerHTML=loginCard()+pendingCard()+`<div class="card"><b>Nayi entry</b><div class="mut">${CLOUD?"Internet ho to foran, warna baad me khud shop PC tak jayegi.":"Mobile me jama hogi, shop WiFi par PC tak jayegi."}</div>
-  <div class="eg">${T.map(([k,e,l,s])=>`<button data-go="${k}"><em>${e}</em><b>${l}</b><span>${s}</span></button>`).join("")}</div></div>`+doneCard();
+ const G=[["Paisa",[["payment","💵","Payment wasooli","Customer se raqam"],["sale","🛒","Sale","Bottle bechi"],["expense","🧾","Kharcha","Petrol, bijli, boy"],["advance","👤","Advance","Staff ya boy ko"]]],
+  ["Customers",[["custnew","➕","Naya customer","Naam, mobile, route"],["stmt","📄","Statement","PDF · WhatsApp"],["boycust","🚚","Boy ke customers","Dena / hatana, route"]]],
+  ["Delivery aur plant",[...(CLOUD?[["sheet","📷","Sheet ki photo","Delivery / recovery"]]:[]),["mksheet","🗒","Delivery sheet","Nayi sheet banao"],["plant","🛠","Plant ka kaam","CIP, filter, minerals"],["plantv","🧪","Plant stock","Stock, maal aaya"]]],
+  ["Hisaab",[["lists","🔎","Bills · payments","Dhoondo, void"],["salary","💼","Salary","Advance, dena hai"]]]];
+ app.innerHTML=loginCard()+pendingCard()+G.map(([h,T],i)=>`<div class="card"><b>${h}</b>${i?"":`<div class="mut">${CLOUD?"Internet ho to foran, warna baad me khud shop PC tak jayegi.":"Mobile me jama hogi, shop WiFi par PC tak jayegi."}</div>`}
+  <div class="eg">${T.map(([k,e,l,s])=>`<button data-go="${k}"><em>${e}</em><b>${l}</b><span>${s}</span></button>`).join("")}</div></div>`).join("")+doneCard();
  bindCommon()}
 
 function repTab(){const app=$("#app");const sn=S.snap;const R=sn.rep;topInfo();
@@ -181,6 +185,172 @@ function repTab(){const app=$("#app");const sn=S.snap;const R=sn.rep;topInfo();
  <div class="card"><b>Bacha (wasooli − kharcha)</b><div style="font-size:22px;font-weight:700;margin-top:4px;color:${S_.in-S_.e>=0?"#13753F":"var(--red)"}">${rs(S_.in-S_.e)}</div><div class="mut">Sirf andaza: is me plant ka maal aur salary ka hisaab alag ho sakta hai.</div></div>`;
  app.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{RP=x.dataset.p;repTab()});
  app.querySelectorAll(".bars div").forEach(x=>x.onclick=()=>{const z=bars[+x.dataset.i];app.querySelectorAll(".bars div").forEach(y=>y.classList.toggle("sel",y===x));$("#bt").textContent=`${z.l}: ${rs(z.v)}`})}
+
+/* ---------- more owner functions: customer, statement, boy customers, void, plant stock, sheet, salary, lists ---------- */
+const FILES={};
+const queue=(e,msg)=>{e.uid=e.uid||uid();e.made=new Date().toISOString();S.pending.push(e);save();toast((msg||"✔ Jama ho gayi")+(ONLINE?" · bhej raha hoon":""));render();if(ONLINE)sync()};
+const card=(title,sub,body,back=true)=>`<div class="card">${back?`<button class="btn sm" id="xb">← Wapas</button>`:""}<div style="margin-top:${back?8:0}px"><b style="font-size:18px">${title}</b>${sub?`<div class="mut">${sub}</div>`:""}</div>${body}</div>`;
+const backTo=f=>{const b=$("#xb");if(b)b.onclick=f||(()=>render())};
+const rname=g=>g==="A"?S.snap.routes.A:g==="B"?S.snap.routes.B:"Roz wale";
+const boyOpts=(sel,none)=>`${none?`<option value="">${none}</option>`:""}${(S.snap.boys||[]).map(b=>`<option value="${b.id}" ${String(sel)===String(b.id)?"selected":""}>${esc(b.name)}</option>`).join("")}`;
+const routeOpts=sel=>[["","Roz wale (dono din)"],["A",S.snap.routes.A],["B",S.snap.routes.B]].map(([v,l])=>`<option value="${v}" ${sel===v?"selected":""}>${esc(l)}</option>`).join("");
+const err=(m)=>{const e=$("#xe");if(e)e.textContent=m};
+
+/* 1. new customer / edit */
+function custForm(c){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const ed=!!c;c=c||{};
+ const areas=[...new Set(sn.customers.map(x=>x.area).filter(Boolean))].sort();
+ app.innerHTML=`<datalist id="adl">${areas.map(a=>`<option value="${esc(a)}"></option>`).join("")}</datalist>`+card(ed?"✏ Customer badlein":"➕ Naya customer",ed?esc(c.code):"Shop PC par 2 minute me ban jayega.",
+ `<label class="lbl">Naam</label><input class="inp" id="cn" value="${esc(c.name||"")}" placeholder="Maslan Rashid Medical">
+  <div class="g2"><div><label class="lbl">Mobile</label><input class="inp" id="cm" inputmode="tel" value="${esc(c.mobile||"")}" placeholder="03001234567"></div><div><label class="lbl">WhatsApp (agar alag)</label><input class="inp" id="cw" inputmode="tel" value="${esc(c.whatsapp||"")}"></div></div>
+  <label class="lbl">Area</label><input class="inp" id="ca" list="adl" value="${esc(c.area||"")}"><label class="lbl">Pata</label><input class="inp" id="cd" value="${esc(c.addr||"")}">
+  <div class="g2"><div><label class="lbl">Qisam</label><select class="inp" id="ct">${(sn.types||["Monthly","Daily Cash"]).map(t=>`<option ${t===(c.type||"Monthly")?"selected":""}>${esc(t)}</option>`).join("")}</select></div>
+   <div><label class="lbl">Route</label><select class="inp" id="cr">${routeOpts(c.route||"")}</select></div></div>
+  <div class="g2"><div><label class="lbl">Rate (0 = aam rate)</label><input class="inp" id="cf" inputmode="decimal" value="${c.rate?c.rate:""}" placeholder="0"></div>
+   ${ed?"":`<div><label class="lbl">Delivery boy</label><select class="inp" id="cb">${boyOpts("","— baad me —")}</select></div>`}</div>
+  ${ed?"":`<label class="lbl">Purana baqi (agar hai)</label><input class="inp" id="co" inputmode="decimal" placeholder="0">`}
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="x2">Wapas</button><button class="btn pink" id="xs">${ed?"Badlo":"Jama karo"}</button></div>`);
+ backTo(()=>ed?custView(c):render());$("#x2").onclick=()=>ed?custView(c):render();
+ $("#xs").onclick=()=>{const name=$("#cn").value.trim();if(name.length<2)return err("Naam likhein.");
+  const mob=$("#cm").value.replace(/[^\d+]/g,"");if(mob&&mob.replace(/\D/g,"").length<10)return err("Mobile number poora likhein.");
+  const rate=$("#cf").value.trim();if(rate&&!(parseFloat(rate)>=0))return err("Rate sahi likhein.");
+  if(!ed&&sn.customers.some(x=>x.name.trim().toLowerCase()===name.toLowerCase())&&!confirm("Is naam ka customer pehle se hai. Phir bhi naya banaun?"))return;
+  const e={kind:"customer",name,mobile:mob,whatsapp:$("#cw").value.replace(/[^\d+]/g,""),area:$("#ca").value.trim(),address:$("#cd").value.trim(),customer_type:$("#ct").value,delivery_group:$("#cr").value,fixed_rate:rate||"0",
+   title:(ed?"Customer badla · ":"Naya customer · ")+name,date:today()};
+  if(ed){e.id=c.id;Object.assign(c,{name,mobile:mob,area:e.area,addr:e.address,type:e.customer_type,route:e.delivery_group,rate:parseFloat(rate)||0,whatsapp:e.whatsapp})}
+  else{e.boy=$("#cb").value;const ob=parseFloat($("#co").value)||0;if(ob<0)return err("Purana baqi manfi nahi ho sakta.");e.opening_balance=ob}
+  queue(e,ed?"✔ Badal diya":"✔ Customer jama")}}
+
+/* 2. statement */
+function stmtForm(c){FORM=true;window.scrollTo(0,0);const app=$("#app");let cust=c||null;const t=today();
+ app.innerHTML=card("📄 Statement","Shop PC PDF banayega (1-3 minute). Phir WhatsApp par bhej sakte hain.",
+ `<label class="lbl">Customer</label><div id="fc"></div>
+  <div class="g2"><div><label class="lbl">Kab se</label><input class="inp" type="date" id="sa" max="${t}"></div><div><label class="lbl">Kab tak</label><input class="inp" type="date" id="sb" value="${t}" max="${t}"></div></div>
+  <div class="mut" style="margin-top:4px">"Kab se" khali = shuru se</div>
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="x2">Wapas</button><button class="btn pri" id="xs">Statement banao</button></div>`);
+ custPicker($("#fc"),x=>{cust=x});if(cust)$("#fc input").value=cust.name;
+ backTo(()=>c?custView(c):render());$("#x2").onclick=()=>c?custView(c):render();
+ $("#xs").onclick=async()=>{if(!cust)return err("Customer chunein.");if(!ONLINE)return err(CLOUD?"Internet chahiye.":"Shop WiFi chahiye.");
+  const a=$("#sa").value,b=$("#sb").value||t;if(a&&a>b)return err("Kab se, kab tak se pehle ho.");
+  const e={uid:uid(),made:new Date().toISOString(),kind:"statement",customer_id:cust.id,start:a,end:b,title:`Statement · ${cust.name}`,date:t};
+  S.pending.push(e);save();stmtWait(e,cust);sync()}}
+function stmtWait(e,cust){FORM=true;window.scrollTo(0,0);const app=$("#app");let tm=null,n=0;
+ app.innerHTML=card(`📄 ${esc(cust.name)}`,`${e.start?dmy(e.start)+"-"+e.start.slice(0,4):"Shuru"} se ${dmy(e.end)}-${e.end.slice(0,4)} tak`,`<div id="sw" style="margin-top:10px"><div class="mut">Shop PC statement bana raha hai…</div></div>`);
+ backTo(()=>{clearInterval(tm);render()});
+ const show=f=>{clearInterval(tm);const blob=dataBlob(f);const file=new File([blob],`Statement_${cust.name.replace(/[^A-Za-z0-9]+/g,"_")}.pdf`,{type:"application/pdf"});const url=URL.createObjectURL(blob);
+  const msg=`Assalam o Alaikum ${cust.name},\nMALY Water ka statement saath hai.\nBaqi: Rs ${Math.round(cust.balance).toLocaleString("en-US")}\nShukriya.`;
+  $("#sw").innerHTML=`<div class="st g" style="display:inline-block">PDF tayyar ✔</div><div class="g2" style="margin-top:10px"><a class="btn" style="text-align:center;text-decoration:none" href="${url}" target="_blank" download="${esc(file.name)}">PDF kholein</a><button class="btn grn" id="ssh">WhatsApp / Share</button></div>
+   ${cust.wa?`<a class="btn full" style="display:block;text-align:center;text-decoration:none;margin-top:8px" target="_blank" href="https://wa.me/${esc(cust.wa)}?text=${encodeURIComponent(msg)}">Sirf message bhejo (${esc(cust.wa)})</a>`:""}<div class="mut" style="margin-top:6px">Share me WhatsApp chunein aur customer ko bhej dein.</div>`;
+  $("#ssh").onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],text:msg});else{toast("Is phone par seedha share nahi. PDF khol kar share karein.");window.open(url,"_blank")}}catch(x){}}};
+ const fail=m=>{clearInterval(tm);$("#sw").innerHTML=`<div class="err">${esc(m)}</div>`};
+ const poll=async()=>{n++;if(FILES[e.uid])return show(FILES[e.uid]);const ex=S.pending.find(p=>p.uid===e.uid);if(ex&&ex.error)return fail(ex.error);
+  if(CLOUD&&typeof entryResult==="function"){try{const r=await entryResult(e.uid);if(r&&r.status==="done"&&String(r.result).startsWith("data:"))return show(r.result);if(r&&r.status==="done")return fail(r.result||"PDF nahi mila");if(r&&r.status==="error")return fail(r.result||"Masla")}catch(x){}}
+  if(n>60)fail("Shop PC se jawab nahi aaya. Kya shop PC on hai? Baad me dobara try karein.");else if($("#sw")&&$("#sw").textContent.includes("bana raha")&&n%6===0)$("#sw").innerHTML=`<div class="mut">Shop PC statement bana raha hai… (${Math.round(n*5/60)} min) · PC har 2 minute me dekhta hai</div>`};
+ tm=setInterval(()=>{if(!$("#sw")){clearInterval(tm);return}poll()},5000);poll()}
+function dataBlob(d){const [h,b]=d.split(",");const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:(h.match(/data:([^;]+)/)||[])[1]||"application/pdf"})}
+
+/* 3. boy customers */
+function boyCust(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");if(!(sn.boys||[]).length){toast("Pehle PC par delivery boy banayein");return render()}
+ let boy=String(sn.boys[0].id),show="mine",q="";const ch={},rch={};
+ app.innerHTML=card("🚚 Boy ke customers","Tick = is boy ka customer. Route bhi yahin badal sakte hain.",
+ `<label class="lbl">Delivery boy</label><select class="inp" id="bb">${boyOpts(boy)}</select>
+  <input class="inp" id="bq" placeholder="Naam, code ya area" style="margin-top:8px">
+  <div class="seg" style="margin-top:8px"><button data-s="mine" class="on">Is boy ke</button><button data-s="all">Sab</button><button data-s="none">Kisi ke nahi</button></div>
+  <div class="mut" id="bk" style="margin-top:8px"></div><div id="bl"></div>
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px;position:sticky;bottom:84px"><button class="btn" id="x2">Wapas</button><button class="btn pri" id="xs">Save</button></div>`);
+ backTo();$("#x2").onclick=()=>render();
+ const on=c=>c.id in ch?ch[c.id]:(c.boys||[]).map(String).includes(boy);const rof=c=>c.id in rch?rch[c.id]:c.route;
+ const draw=()=>{const L=sn.customers.filter(c=>(show==="all"||(show==="mine"&&on(c))||(show==="none"&&!(c.boys||[]).length&&!on(c)))&&(!q||`${c.name} ${c.code} ${c.area}`.toLowerCase().includes(q)));
+  const mine=sn.customers.filter(on);const nch=Object.keys(ch).length+Object.keys(rch).length;
+  $("#bk").textContent=`${mine.length} customers is boy ke (${sn.routes.A}: ${mine.filter(c=>rof(c)==="A").length} · ${sn.routes.B}: ${mine.filter(c=>rof(c)==="B").length})${nch?` · ${nch} tabdeeli, Save dabayein`:""}`;
+  $("#bl").innerHTML=L.slice(0,150).map(c=>`<div class="row"><input type="checkbox" class="bc" data-c="${c.id}" ${on(c)?"checked":""} style="width:22px;height:22px;flex:none"><div style="flex:1;min-width:0"><b style="font-size:14px">${esc(c.name)}</b><div class="mut" style="font-size:12px">${esc(c.code)}${c.area?" · "+esc(c.area):""}${(c.boys||[]).filter(x=>String(x)!==boy).length?" · "+esc((c.boys||[]).filter(x=>String(x)!==boy).map(x=>(sn.boys.find(b=>b.id==x)||{}).name||"?").join(", ")):""}</div></div>
+   <select class="rs" data-c="${c.id}" style="border:1px solid var(--line);border-radius:8px;padding:6px 4px;max-width:96px;font-size:12px">${routeOpts(rof(c))}</select></div>`).join("")+(L.length>150?`<div class="mut" style="padding:8px 0">Pehle 150 · search karein</div>`:"")||`<div class="mut" style="padding:8px 0">Koi nahi</div>`;
+  $("#bl").querySelectorAll(".bc").forEach(x=>x.onchange=()=>{const c=sn.customers.find(z=>z.id==x.dataset.c);const was=(c.boys||[]).map(String).includes(boy);if(x.checked===was)delete ch[c.id];else ch[c.id]=x.checked;draw()});
+  $("#bl").querySelectorAll(".rs").forEach(x=>x.onchange=()=>{const c=sn.customers.find(z=>z.id==x.dataset.c);if(x.value===c.route)delete rch[c.id];else rch[c.id]=x.value;draw()})};
+ $("#bb").onchange=()=>{if(Object.keys(ch).length&&!confirm("Tick ki tabdeeli save nahi hui. Chhor dein?")){$("#bb").value=boy;return}for(const k in ch)delete ch[k];boy=$("#bb").value;draw()};
+ $("#bq").oninput=()=>{q=$("#bq").value.trim().toLowerCase();draw()};
+ app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{show=b.dataset.s;app.querySelectorAll("[data-s]").forEach(x=>x.classList.toggle("on",x===b));draw()});
+ $("#xs").onclick=()=>{const add=Object.keys(ch).filter(k=>ch[k]).map(Number),remove=Object.keys(ch).filter(k=>!ch[k]).map(Number);
+  if(!add.length&&!remove.length&&!Object.keys(rch).length)return err("Koi tabdeeli nahi.");const bn=$("#bb").selectedOptions[0].textContent;
+  for(const c of sn.customers){if(c.id in ch){const s=new Set((c.boys||[]).map(String));ch[c.id]?s.add(boy):s.delete(boy);c.boys=[...s].map(Number)}if(c.id in rch)c.route=rch[c.id]}
+  queue({kind:"boycust",boy:+boy,add,remove,routes:rch,date:today(),title:`${bn} · ${add.length} diye, ${remove.length} hataye${Object.keys(rch).length?`, ${Object.keys(rch).length} route`:""}`},"✔ Save")};
+ draw()}
+
+/* 4 + 8. lists and void */
+let LT="sales",LQ="";
+function listsView(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const L=sn.lists;
+ if(!L){app.innerHTML=card("🔎 Bills aur payments","",`<div class="mut" style="margin-top:8px">Shop PC par MALY ka naya version (v44.3) lagayein.</div>`);return backTo()}
+ app.innerHTML=card("🔎 Bills, payments, kharche",`Pichhle 31 din (${dmy(L.from)} se) · tap = tafseel aur void`,
+ `<div class="seg" style="margin-top:8px">${[["sales","Bills"],["pays","Payments"],["exps","Kharche"]].map(([k,l])=>`<button data-l="${k}" class="${LT===k?"on":""}">${l}</button>`).join("")}</div>
+  <input class="inp" id="lq" placeholder="Naam, bill #, raqam ya tareekh" value="${esc(LQ)}" style="margin-top:8px"><div class="mut" id="lk" style="margin-top:8px"></div><div id="ll"></div>`);
+ backTo();
+ const voided=new Set(S.pending.concat(S.done||[]).filter(e=>e.kind==="void").map(e=>e.target+":"+e.id));
+ const draw=()=>{LQ=$("#lq").value;const q=LQ.trim().toLowerCase();
+  const rows=(L[LT]||[]).map(r=>LT==="sales"?{id:r[0],t:"sale",a:`#${r[1]} · ${r[4]}`,b:`${dmy(r[2])} · ${num(r[5])} btl${r[7]?` · cash ${rs(r[7])}`:""}`,v:r[6],s:`${r[1]} ${r[4]} ${r[6]} ${dmy(r[2])}`}
+   :LT==="pays"?{id:r[0],t:"payment",a:r[3],b:`${dmy(r[1])} · ${r[5]||"Cash"}${r[6]?" · "+r[6]:""}`,v:r[4],s:`${r[3]} ${r[4]} ${r[6]} ${dmy(r[1])}`}
+   :{id:r[0],t:"expense",a:`${r[2]}${r[3]?" · "+r[3]:""}`,b:`${dmy(r[1])} · ${r[5]||"Cash"}`,v:r[4],s:`${r[2]} ${r[3]} ${r[4]} ${dmy(r[1])}`}).filter(x=>!q||x.s.toLowerCase().includes(q));
+  $("#lk").textContent=`${rows.length} · kul ${rs(rows.reduce((a,x)=>a+x.v,0))}`;
+  $("#ll").innerHTML=rows.slice(0,120).map((x,i)=>`<div class="row" data-i="${i}" style="cursor:pointer;${voided.has(x.t+":"+x.id)?"opacity:.45;text-decoration:line-through":""}"><div style="flex:1;min-width:0"><b style="font-size:14px">${esc(x.a)}</b><div class="mut" style="font-size:12px">${esc(x.b)}</div></div><b>${rs(x.v)}</b></div>`).join("")||`<div class="mut" style="padding:8px 0">Kuch nahi mila</div>`;
+  $("#ll").querySelectorAll("[data-i]").forEach(r=>r.onclick=()=>{const x=rows[+r.dataset.i];if(voided.has(x.t+":"+x.id))return toast("Iska void pehle hi bheja ja chuka");voidForm(x)})};
+ $("#lq").oninput=draw;app.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{LT=b.dataset.l;app.querySelectorAll("[data-l]").forEach(z=>z.classList.toggle("on",z===b));draw()});draw()}
+function voidForm(x){FORM=true;window.scrollTo(0,0);const app=$("#app");const W={sale:"Bill",payment:"Payment",expense:"Kharcha"}[x.t];
+ app.innerHTML=card(`🛑 ${W} void karein`,"Shop PC pehle backup lega, phir void karega. Audit me record rahega.",
+ `<div class="card" style="margin-top:10px;background:#F7F8FC"><b>${esc(x.a)}</b><div class="mut">${esc(x.b)}</div><div style="font-size:20px;font-weight:700;margin-top:4px">${rs(x.v)}</div></div>
+  <label class="lbl">Wajah (zaroori)</label><input class="inp" id="vr" placeholder="Maslan do dafa likhi gayi">
+  <label class="lbl">Admin PIN</label><input class="inp" id="vp" type="password" inputmode="numeric" autocomplete="off">
+  <div class="mut" style="margin-top:4px">PIN shop PC check karega. Ghalat PIN par kuch nahi badlega.${x.t==="expense"?" Kharcha void nahi hota, hata diya jata hai (backup ke baad).":""}</div>
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="x2">Wapas</button><button class="btn" id="xs" style="background:var(--red);color:#fff;border-color:var(--red)">Void karo</button></div>`);
+ backTo(listsView);$("#x2").onclick=listsView;
+ $("#xs").onclick=()=>{const r=$("#vr").value.trim(),p=$("#vp").value.trim();if(r.length<3)return err("Wajah likhein.");if(p.length<4)return err("Admin PIN likhein.");
+  if(!confirm(`${W} ${rs(x.v)} void karna hai? Ye wapas nahi hoga.`))return;
+  queue({kind:"void",target:x.t,id:x.id,reason:r,pin:p,amount:x.v,date:today(),title:`Void · ${W} · ${x.a}`},"✔ Void bheja");LT=LT;}}
+
+/* 6. plant stock + order */
+function plantView(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const P=sn.plant;
+ if(!P){app.innerHTML=card("🧪 Plant stock","",`<div class="mut" style="margin-top:8px">Shop PC par MALY ka naya version (v44.3) lagayein.</div>`);return backTo()}
+ app.innerHTML=card("🧪 Plant stock",`Is mahine plant ka kharcha ${rs(P.cost)}${P.per_bottle?` · fi bottle ${rs(P.per_bottle)}`:""}`,
+ `${P.alerts.length?`<div style="margin-top:8px">${P.alerts.map(a=>`<div class="st ${a.late?"r":"w"}" style="display:inline-block;margin:2px">${esc(a.t)}</div>`).join("")}</div>`:""}
+  <div style="margin-top:8px">${P.stock.map(i=>`<div class="row"><span style="flex:1">${esc(i.name)}</span><b>${num(i.bal)} ${esc(i.unit)}</b>${i.days!=null&&i.kind!=="filter"?`<span class="st ${i.days<10?"w":"d"}">${i.days} din</span>`:""}</div>`).join("")||`<div class="mut">Koi cheez nahi</div>`}</div>
+  <div class="g2" style="margin-top:10px"><button class="btn" id="pw2">🛠 Kaam likho</button><button class="btn pink" id="po">📦 Maal aaya</button></div>`);
+ backTo();$("#pw2").onclick=()=>formPlant();$("#po").onclick=plantOrder}
+function plantOrder(){FORM=true;window.scrollTo(0,0);const P=S.snap.plant;const app=$("#app");
+ app.innerHTML=card("📦 Maal aaya (order)","Stock me jama hoga.",
+ `<label class="lbl">Tareekh</label><input class="inp" type="date" id="od" value="${today()}" max="${today()}">
+  <label class="lbl">Cheez</label><select class="inp" id="oi">${P.stock.map(i=>`<option value="${i.id}" data-r="${i.rate||""}" data-u="${esc(i.unit)}">${esc(i.name)} (${esc(i.unit)})</option>`).join("")}</select>
+  <div class="g2"><div><label class="lbl">Kitna aaya</label><input class="inp" id="oq" inputmode="decimal"></div><div><label class="lbl">Rate (fi unit)</label><input class="inp" id="or" inputmode="decimal"></div></div>
+  <div id="ot" class="mut" style="margin-top:4px"></div><label class="lbl">Kis se liya</label><input class="inp" id="os" placeholder="optional">
+  <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="ox" style="width:20px;height:20px"> Kharche me bhi likho (cash diya)</label>
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="x2">Wapas</button><button class="btn pink" id="xs">Jama karo</button></div>`);
+ backTo(plantView);$("#x2").onclick=plantView;
+ const tot=()=>{const q=parseFloat($("#oq").value)||0,r=parseFloat($("#or").value)||0;$("#ot").textContent=q&&r?`Kul ${rs(q*r)}`:""};
+ const setR=()=>{const o=$("#oi").selectedOptions[0];$("#or").value=o&&o.dataset.r&&+o.dataset.r?o.dataset.r:"";tot()};$("#oi").onchange=setR;$("#oq").oninput=tot;$("#or").oninput=tot;setR();
+ $("#xs").onclick=()=>{const q=parseFloat($("#oq").value),r=$("#or").value.trim();if(!(q>0))return err("Kitna aaya, likhein.");if(r&&!(parseFloat(r)>=0))return err("Rate sahi likhein.");
+  if($("#ox").checked&&!(parseFloat(r)>0))return err("Kharche ke liye rate chahiye.");const o=$("#oi").selectedOptions[0];
+  queue({kind:"plant_order",date:$("#od").value||today(),item_id:+$("#oi").value,qty:q,rate:r,supplier:$("#os").value.trim(),to_expense:$("#ox").checked,amount:r?q*parseFloat(r):null,title:`Plant maal · ${o.textContent} · ${num(q)}`})}}
+
+/* 7. delivery sheet */
+function sheetMake(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");if(!(sn.boys||[]).length){toast("Pehle PC par delivery boy banayein");return render()}
+ app.innerHTML=card("🗒 Delivery sheet banao","Shop PC sheet banayega. Print shop PC par hoga.",
+ `<label class="lbl">Delivery boy</label><select class="inp" id="hb">${boyOpts(sn.boys[0].id)}</select>
+  <label class="lbl">Tareekh</label><input class="inp" type="date" id="hd" value="${addDays(today(),1)}">
+  <label class="lbl">Route</label><select class="inp" id="hr"><option value="AUTO">Khud (Long / Short baari baari)</option><option value="A">${esc(sn.routes.A)}</option><option value="B">${esc(sn.routes.B)}</option><option value="">Sab customers</option></select>
+  <div class="err" id="xe" style="margin-top:6px"></div><div class="g2" style="margin-top:10px"><button class="btn" id="x2">Wapas</button><button class="btn pri" id="xs">Sheet banao</button></div>`);
+ backTo();$("#x2").onclick=()=>render();
+ $("#xs").onclick=()=>{const b=$("#hb").value,d=$("#hd").value;if(!d)return err("Tareekh chunein.");const c=sn.customers.filter(x=>(x.boys||[]).map(String).includes(b)).length;
+  if(!c)return err("Is boy ke koi customer nahi. Pehle 'Boy ke customers' me dein.");
+  queue({kind:"mksheet",boy:+b,date:d,route:$("#hr").value,title:`Delivery sheet · ${$("#hb").selectedOptions[0].textContent} · ${dmy(d)} · ${$("#hr").selectedOptions[0].textContent}`},"✔ Sheet ka hukm gaya")}}
+
+/* 5. salary */
+function salaryView(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const Y=sn.salary;
+ if(!Y){app.innerHTML=card("💼 Salary","",`<div class="mut" style="margin-top:8px">Shop PC par MALY ka naya version (v44.3) lagayein.</div>`);return backTo()}
+ const tot=Y.rows.reduce((a,r)=>a+(r.basic+r.allow-r.ded),0),adv=Y.rows.reduce((a,r)=>a+r.owed,0);
+ app.innerHTML=card("💼 Salary aur advance",`${Y.month} · sirf dekhne ke liye (salary PC par di jati hai)`,
+ `<div class="g2" style="margin-top:8px"><div class="k"><span>Kul salary</span><b>${rs(tot)}</b></div><div class="k"><span>Advance baqi</span><b style="color:var(--red)">${rs(adv)}</b></div></div>
+  ${Y.rows.map(r=>{const g=r.basic+r.allow-r.ded;return `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><b>${esc(r.name)}</b>${r.paid!=null?`<span class="st g">Di: ${rs(r.paid)}</span>`:`<span class="st w">Abhi nahi di</span>`}</div>
+   <div class="row" style="border:0;padding:3px 0"><span class="mut" style="flex:1">Salary${r.allow||r.ded?` (${rs(r.basic)}${r.allow?" + "+rs(r.allow):""}${r.ded?" − "+rs(r.ded):""})`:""}</span><span>${rs(g)}</span></div>
+   ${r.owed?`<div class="row" style="border:0;padding:3px 0"><span class="mut" style="flex:1">Advance baqi ${rs(r.owed)} · is dafa kategi</span><span style="color:var(--red)">− ${rs(r.cut)}</span></div>`:""}
+   ${r.paid==null?`<div class="row" style="border:0;padding:3px 0"><b style="flex:1">Dena hai</b><b>${rs(g-r.cut)}</b></div>`:""}
+   ${r.last.length?`<div class="mut" style="font-size:12px">Pichhli: ${r.last.map(l=>`${esc(l[0])} ${rs(l[1])}`).join(" · ")}</div>`:""}</div>`}).join("")||`<div class="mut" style="padding:8px 0">Koi staff nahi</div>`}`);
+ backTo()}
 
 function custPicker(el,onPick,allowWalk){const sn=S.snap;el.innerHTML=`<input class="inp" placeholder="${allowWalk?"Walk-in (ya naam likh kar chunein)":"Customer ka naam"}"><div class="drop" hidden></div><div class="mut" id="cpk"></div>`;
  const i=el.querySelector("input"),dr=el.querySelector(".drop");
@@ -225,9 +395,10 @@ function custView(c){FORM=true;window.scrollTo(0,0);const app=$("#app");const sn
  <div style="margin-top:8px"><b style="font-size:19px">${esc(c.name)}</b><div class="mut">${esc(c.code)} · ${esc(c.area)} · ${esc(c.mobile)}</div></div>
  <div class="g3" style="margin-top:10px"><div class="k"><span>Baqi</span><b class="bal ${c.balance>0?"due":"adv"}">${c.balance<0?"Adv "+rs(-c.balance):rs(c.balance)}</b></div><div class="k"><span>Bottlein paas</span><b>${num(c.held)}</b></div><div class="k"><span>Aakhri payment</span><b style="font-size:14px">${c.last_pay?esc(c.last_pay.split("-").reverse().join("-")):"—"}</b></div></div>
  <div class="g2" style="margin-top:10px">${c.wa?`<a class="btn grn" style="text-align:center;text-decoration:none" href="https://wa.me/${esc(c.wa)}?text=${encodeURIComponent(msg)}" target="_blank">WhatsApp</a>`:`<button class="btn" disabled>WhatsApp (number nahi)</button>`}<button class="btn pink" id="cvp">💵 Payment</button></div>
+ <div class="g2" style="margin-top:8px"><button class="btn" id="cve">✏ Badlo</button><button class="btn" id="cvs">📄 Statement</button></div>
  <div class="mut" style="margin-top:6px">Data ${esc(sn.made)} tak</div></div>
  <div class="card"><b>Aakhri entries</b>${(c.led||[]).map(l=>`<div class="row"><div style="flex:1">${l.k==="sale"?`Bill #${esc(l.r)} · ${num(l.q)} bottle`:`Payment${l.r?" · "+esc(l.r):""}`}<div class="mut">${esc(l.d.split("-").reverse().join("-"))}${l.k==="sale"&&l.p?` · cash ${rs(l.p)}`:""}</div></div><b style="color:${l.k==="sale"?"inherit":"#13753F"}">${l.k==="sale"?rs(l.a):"− "+rs(l.a)}</b></div>`).join("")||`<div class="mut" style="padding:8px 0">Koi entry nahi</div>`}</div>`;
- $("#cvb").onclick=()=>render();$("#cvp").onclick=()=>form("payment",c)}
+ $("#cvb").onclick=()=>render();$("#cvp").onclick=()=>form("payment",c);$("#cve").onclick=()=>custForm(c);$("#cvs").onclick=()=>stmtForm(c)}
 function formPlant(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$("#app");const items=sn.plant_items||[];
  const REL={"CIP":["chemical"],"Filter change":["filter"],"Mineral dosing":["mineral"],"Antiscalant":["chemical"],"Backwash":[],"Tank safai":[],"Other":["mineral","chemical","filter","other"]};
  app.innerHTML=`<div class="card"><b style="font-size:18px">🛠 Plant ka kaam</b><div class="mut">Mobile me jama hoga, shop WiFi par PC par lag jayega.</div>
@@ -262,8 +433,14 @@ if(CLOUD){
   const rows=S.pending.map(e=>({uid:e.uid,kind:e.kind,payload:e}));
   const r=await tfetch(C.u+"/rest/v1/maly_entries",{method:"POST",headers:{...H(t),"Prefer":"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(rows)},20000);
   if(r.status===401){S.needLogin=true;save();return}if(!r.ok){toast("Cloud ne entry nahi li ("+r.status+")");return}
-  const n=S.pending.length;for(const e of S.pending)(S.done=S.done||[]).unshift({...e,ref:"cloud par · shop PC 2 minute me lagayega",at:new Date().toLocaleString()});
+  const n=S.pending.length;for(const e of S.pending){const{pin,...k}=e;(S.done=S.done||[]).unshift({...k,ref:"cloud par · shop PC 2 minute me lagayega",wait:1,at:new Date().toLocaleString()})}
   S.pending=[];S.done=S.done.slice(0,30);save();toast(`✔ ${n} entries cloud par chali gayin`);await refresh()}catch(e){}finally{BUSY=false;if(!FORM)render()}};
+ entryResult=async function(u){const t=await tok();if(!t)return null;const r=await tfetch(C.u+"/rest/v1/maly_entries?uid=eq."+encodeURIComponent(u)+"&select=status,result",{headers:H(t)},20000);if(!r.ok)return null;const j=await r.json();return j[0]||null};
+ doneStatus=async function(){const W=(S.done||[]).filter(e=>e.wait).slice(0,15);if(!W.length)return;const t=await tok();if(!t)return;
+  const r=await tfetch(C.u+"/rest/v1/maly_entries?uid=in.("+W.map(e=>'"'+e.uid+'"').join(",")+")&select=uid,status,result",{headers:H(t)},15000);if(!r.ok)return;let ch=0;
+  for(const x of await r.json()){const e=W.find(z=>z.uid===x.uid);if(!e||x.status==="new")continue;delete e.wait;ch++;
+   if(x.status==="done")e.ref=String(x.result||"").startsWith("data:")?"PDF bana":(x.result||"lag gayi");else{e.ref="Nahi lagi: "+(x.result||"masla");e.bad=1}}
+  if(ch){save();if(!FORM)render()}};
  loginView=async function(){const app=$("#app");
   if(!C.u||!C.k){app.innerHTML=`<div class="card"><b>Pehli dafa: cloud jorein</b><div class="mut" style="margin:4px 0 10px">Ye sirf aik dafa. Supabase ka Project URL aur publishable/anon key daalein (secret key nahi).</div>
    <label class="mut">Project URL</label><input id="cu" class="inp" value="https://jsivxqkfsjffujpzfpga.supabase.co" autocapitalize="off" autocorrect="off" spellcheck="false">
