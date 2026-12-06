@@ -494,7 +494,7 @@ if(CLOUD){
   if(ch){save();if(!FORM)render()}};
  loginView=async function(){const app=$("#app");
   if(!C.u||!C.k){app.innerHTML=`<div class="card"><b>Pehli dafa: cloud jorein</b><div class="mut" style="margin:4px 0 10px">Ye sirf aik dafa. Supabase ka Project URL aur publishable/anon key daalein (secret key nahi).</div>
-   <label class="mut">Project URL</label><input id="cu" class="inp" value="https://jsivxqkfsjffujpzfpga.supabase.co" autocapitalize="off" autocorrect="off" spellcheck="false">
+   <label class="mut">Project URL</label><input id="cu" class="inp" value="https://maly-cloud.ghulamaliabbasi.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false">
    <label class="mut" style="display:block;margin-top:8px">Publishable / anon key</label><input id="ck" class="inp" placeholder="sb_publishable_... ya eyJ..." autocapitalize="off" autocorrect="off" spellcheck="false">
    <div id="ce" style="color:#c0264f;margin-top:6px"></div><button id="cs" class="btn pri" style="margin-top:10px;width:100%">Aage</button></div>`;
    document.getElementById("cs").onclick=()=>{const u=document.getElementById("cu").value.trim().replace(/\/+$/,""),k=document.getElementById("ck").value.trim();
@@ -502,11 +502,12 @@ if(CLOUD){
     if(/^sb_secret_/i.test(k)){document.getElementById("ce").textContent="Ye secret key hai. Publishable key daalein.";return}
     if(k.length<20){document.getElementById("ce").textContent="Key poori paste karein.";return}
     C={u,k};localStorage.setItem(CK,JSON.stringify(C));location.reload()};return}
-  app.innerHTML=setupCard()+`<div class="card"><b>Owner login</b><div class="mut">Wahi email aur password jo Supabase me banaya tha.</div><label class="lbl">Email</label><input class="inp" id="le1" type="email" autocomplete="username" value="${esc((S.tok&&S.tok.email)||S.email||"")}"><label class="lbl">Password</label><input class="inp" id="lp" type="password" autocomplete="current-password"><div class="err" id="le"></div><button class="btn pri full" id="lg" style="margin-top:10px">Log in</button></div>`+(S.pending.length?pendingCard():"");
+  app.innerHTML=setupCard()+`<div class="card"><b>Owner login</b><div class="mut">Wahi email aur password jo Supabase me banaya tha.</div><div class="mut" style="font-size:12px;margin-top:2px">Cloud: ${esc(C.u.replace("https://",""))} · <a href="#" id="cchg">badlo</a></div><label class="lbl">Email</label><input class="inp" id="le1" type="email" autocomplete="username" value="${esc((S.tok&&S.tok.email)||S.email||"")}"><label class="lbl">Password</label><input class="inp" id="lp" type="password" autocomplete="current-password"><div class="err" id="le"></div><button class="btn pri full" id="lg" style="margin-top:10px">Log in</button></div>`+(S.pending.length?pendingCard():"");
+  $("#cchg").onclick=ev=>{ev.preventDefault();if(!confirm("Cloud ka address dobara daalna hai?"))return;localStorage.removeItem(CK);location.reload()};
   $("#lg").onclick=async()=>{$("#le").textContent="";try{const em=$("#le1").value.trim();const r=await tfetch(C.u+"/auth/v1/token?grant_type=password",{method:"POST",headers:H(),body:JSON.stringify({email:em,password:$("#lp").value})});
    const j=await r.json();if(!r.ok)throw new Error(j.error_description||j.msg||"Email ya password ghalat");
    S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:em};S.email=em;S.user=em.split("@")[0];S.needLogin=false;save();
-   if(!await refresh())throw new Error("Login ho gaya lekin data nahi mila. Kya shop PC ne cloud par data bheja hai? (Settings → Cloud)");S.snapAt=Date.now();save();if(S.pending.length)await sync();render()}catch(e){$("#le").textContent=e.message}}};
+   if(!await refresh())throw new Error("Login ho gaya lekin data nahi mila. Kya shop PC ne cloud par data bheja hai? (Settings → Cloud)");S.snapAt=Date.now();save();if(S.pending.length)await sync();render()}catch(e){$("#le").textContent=(e.name==="AbortError"||e.name==="TypeError")?(/supabase\.co/.test(C.u)?"Cloud tak nahi pahuncha. Is internet par supabase.co band hai: upar 'badlo' daba kar address maly-cloud.ghulamaliabbasi.workers.dev daalein.":"Cloud tak nahi pahuncha. Internet check karein aur dobara try karein."):e.message}}};
  /* ---------- sheet photo from the phone: send, PC reads with AI, owner checks and OKs ---------- */
  let SV=null;
  const nv=v=>v==null||v===""||Number.isNaN(v)?"":String(v);
