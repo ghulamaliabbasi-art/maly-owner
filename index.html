@@ -498,7 +498,7 @@ if(CLOUD){
    <label class="mut" style="display:block;margin-top:8px">Publishable / anon key</label><input id="ck" class="inp" placeholder="sb_publishable_... ya eyJ..." autocapitalize="off" autocorrect="off" spellcheck="false">
    <div id="ce" style="color:#c0264f;margin-top:6px"></div><button id="cs" class="btn pri" style="margin-top:10px;width:100%">Aage</button></div>`;
    document.getElementById("cs").onclick=()=>{const u=document.getElementById("cu").value.trim().replace(/\/+$/,""),k=document.getElementById("ck").value.trim();
-    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u)){document.getElementById("ce").textContent="URL ghalat hai.";return}
+    if(!/^https:\/\/([a-z0-9-]+\.supabase\.co|[a-z0-9.-]+\.workers\.dev)$/i.test(u)){document.getElementById("ce").textContent="URL ghalat hai.";return}
     if(/^sb_secret_/i.test(k)){document.getElementById("ce").textContent="Ye secret key hai. Publishable key daalein.";return}
     if(k.length<20){document.getElementById("ce").textContent="Key poori paste karein.";return}
     C={u,k};localStorage.setItem(CK,JSON.stringify(C));location.reload()};return}
