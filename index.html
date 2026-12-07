@@ -535,7 +535,9 @@ if(CLOUD){
   app.innerHTML=`<div class="card"><b style="font-size:18px">📷 Sheet ki photo bhejo</b>
    <label class="lbl">Kaun si sheet</label><div class="g2"><button class="btn" id="kd">Delivery sheet</button><button class="btn" id="kr">Recovery sheet</button></div>
    <div id="kx"></div>
-   <label class="lbl">Photo (kai pages hon to sab chunein)</label><input type="file" id="sf" accept="image/*" multiple class="inp">
+   <label class="lbl">Photo (kai pages hon to har page ki alag photo lein, 6 tak)</label>
+   <div style="display:flex;gap:8px"><label class="btn pri" style="flex:1;text-align:center">📷 Camera se photo<input type="file" id="sc" accept="image/*" capture="environment" style="display:none"></label>
+   <label class="btn" style="flex:1;text-align:center">🖼 Gallery se<input type="file" id="sf" accept="image/*" multiple style="display:none"></label></div>
    <div id="sp" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
    <div class="mut" style="margin-top:6px">Sheet seedhi, poori aur roshni me ho. Bhejne ke liye internet chahiye.</div>
    <div class="err" id="se" style="margin-top:6px"></div>
@@ -544,9 +546,12 @@ if(CLOUD){
    $("#kx").innerHTML=k==="delivery"?`<label class="lbl">Sheet number (agar photo me saaf na ho)</label><input class="inp" id="sn" placeholder="DS-0004" autocapitalize="characters">`
     :`<label class="lbl">Kis boy ki recovery</label><select class="inp" id="sb"><option value="">— chunein —</option>${(sn.boys||[]).map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select><label class="lbl">Tareekh</label><input class="inp" type="date" id="sd" value="${today()}" max="${today()}">`};
   $("#kd").onclick=()=>setK("delivery");$("#kr").onclick=()=>setK("recovery");setK("delivery");
-  $("#sf").onchange=async()=>{$("#se").textContent="";imgs=[];$("#sp").innerHTML=`<span class="mut">Photo tayyar ho rahi hai…</span>`;
-   try{for(const f of [...$("#sf").files].slice(0,6))imgs.push(await shrink(f));$("#sp").innerHTML=imgs.map(u=>`<img src="${u}" style="height:74px;border-radius:8px;border:1px solid var(--line)">`).join("")}
-   catch(e){imgs=[];$("#sp").innerHTML="";$("#se").textContent=e.message}};
+  const drawImgs=()=>{$("#sp").innerHTML=imgs.map((u,i)=>`<span style="position:relative;display:inline-block;margin:0 6px 6px 0"><img src="${u}" style="height:74px;border-radius:8px;border:1px solid var(--line)"><b data-ix="${i}" style="position:absolute;top:-6px;right:-6px;background:#B0123F;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;cursor:pointer">✕</b></span>`).join("")+(imgs.length?`<div class="mut">${imgs.length} page · aur page ho to dobara 📷 dabayein</div>`:"");
+   $("#sp").querySelectorAll("[data-ix]").forEach(b=>b.onclick=()=>{imgs.splice(+b.dataset.ix,1);drawImgs()})};
+  const addImgs=async inp=>{$("#se").textContent="";const fs=[...inp.files];inp.value="";if(!fs.length)return;
+   if(imgs.length+fs.length>6)$("#se").textContent="Zyada se zyada 6 page.";$("#sp").insertAdjacentHTML("beforeend",`<div class="mut" id="spw">Photo tayyar ho rahi hai…</div>`);
+   try{for(const f of fs){if(imgs.length>=6)break;imgs.push(await shrink(f))}}catch(e){$("#se").textContent=e.message}drawImgs()};
+  $("#sc").onchange=()=>addImgs($("#sc"));$("#sf").onchange=()=>addImgs($("#sf"));
   $("#sx").onclick=()=>sheetsView();
   $("#ss").onclick=async()=>{const b=$("#ss");$("#se").textContent="";
    try{if(!imgs.length)throw new Error("Pehle photo chunein.");if(!ONLINE)throw new Error("Internet nahi. Photo bhejne ke liye internet chahiye.");
