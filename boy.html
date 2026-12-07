@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2E3192">
+<meta name="mobile-web-app-capable" content="yes">
+<title>MALY · Delivery sheet</title>
+<link rel="manifest" href="boy.webmanifest">
+<link rel="icon" href="icon192.png">
+<link rel="apple-touch-icon" href="icon192.png">
+<style>
+:root{--ind:#2E3192;--pink:#E0177A;--grn:#18A957;--ink:#1D2A4A;--mut:#5F6B8A;--bg:#F4F6FB;--line:#E3E7F1;--red:#B0123F}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Poppins,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--ind);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.top h1{font-size:17px;margin:0;flex:1;line-height:1.2}.top small{display:block;font-weight:400;opacity:.8;font-size:12px}
+.net{font-size:12px;padding:3px 9px;border-radius:99px;background:#ffffff22;white-space:nowrap}.net.on{background:#18A95755}.net.off{background:#E0177A66}
+.wrap{padding:12px;display:flex;flex-direction:column;gap:10px;max-width:640px;margin:0 auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.btn{border:0;border-radius:12px;padding:13px 16px;font-weight:600;background:#fff;border:1px solid var(--line);cursor:pointer;min-height:48px}
+.btn.pri{background:var(--ind);color:#fff;border-color:var(--ind)}.btn.pink{background:var(--pink);color:#fff;border-color:var(--pink)}.btn.grn{background:var(--grn);color:#fff;border-color:var(--grn)}
+.btn.full{width:100%}.btn:disabled{opacity:.5}
+.inp{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;min-height:48px}
+.lbl{font-size:13px;color:var(--mut);font-weight:600;margin-bottom:4px;display:block}
+.err{color:var(--red);font-weight:600;font-size:14px}.mut{color:var(--mut);font-size:13px}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#E2F6EA;color:#13753F}.pill.bad{background:#FDE6EB;color:var(--red)}.pill.blue{background:#E7E8F8;color:var(--ind)}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.tot b{display:block;font-size:20px}
+.cust{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.cust.done{border-color:#9BD8B4;background:#F3FBF6}.cust.warn{border-color:#F3A9BF}
+.cn{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.cn b{font-size:16px}
+.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.step button{border:0;background:#EEF0F8;width:38px;min-height:46px;font-size:22px;font-weight:700;color:var(--ind)}
+.step input{border:0;width:100%;text-align:center;font-size:18px;font-weight:700;min-height:46px;padding:0;background:transparent}
+.cashi{border:1px solid var(--line);border-radius:12px;text-align:center;font-size:18px;font-weight:700;min-height:48px;width:100%;padding:0 6px}
+.fl{font-size:11px;color:var(--mut);text-align:center;margin-top:2px}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;z-index:5}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;max-width:90vw;text-align:center}
+.ur{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const KEY="malyBoy1";
+const CLOUD=location.protocol==="https:";   // on the shop WiFi the page is http; through Cloudflare / GitHub it is https
+const CK="malyBoyCloud";let BC={};try{BC=JSON.parse(localStorage.getItem(CK))||{}}catch(e){}
+if(CLOUD){const h=new URLSearchParams(location.hash.slice(1));if(h.get("u")&&h.get("k")){BC.u=h.get("u").replace(/\/+$/,"");BC.k=h.get("k");localStorage.setItem(CK,JSON.stringify(BC));history.replaceState(null,"",location.pathname)}
+ if(!BC.u&&/\.workers\.dev$/i.test(location.hostname))BC.u=location.origin}
+const NOWIFI=CLOUD?"No internet":"Not on the shop WiFi";
+let S=load(),ONLINE=null,CUR=null,Q="",OFF="checking";
+if("serviceWorker" in navigator&&window.isSecureContext){navigator.serviceWorker.register(CLOUD?"boy-sw.js":"/boy-sw.js",CLOUD?{scope:"./boy"}:undefined).then(r=>{OFF=navigator.serviceWorker.controller||r.active?"ready":"installing";if(OFF==="installing"){const w=r.installing||r.waiting;w&&w.addEventListener("statechange",()=>{if(w.state==="activated"){OFF="ready";if(!CUR&&S.boy&&!S.needLogin)home()}})}if(!CUR&&S.boy&&!S.needLogin)home()}).catch(()=>{OFF="no";if(!CUR&&S.boy&&!S.needLogin)home()})}else OFF="no";
+function offCard(){if(OFF==="ready")return `<div class="card" style="border-color:#9BD8B4;background:#F3FBF6"><b style="color:#13753F">✓ Works without internet</b><div class="mut">This page is saved on the phone. It opens even with WiFi and internet off. Tip: Chrome menu ⋮ &gt; Install app / Add to home screen.</div></div>`;
+ if(OFF==="checking"||OFF==="installing")return "";
+ const o=esc(location.origin);return `<div class="card" style="border-color:#F3A9BF"><b style="color:var(--red)">One-time phone setup needed for offline</b><div class="mut" style="line-height:1.6">Now the page works offline only while it stays open. To open it without internet even after it closes:<br>
+ 1. In Chrome open <b>chrome://flags</b><br>2. Search: <b>insecure origins treated as secure</b><br>3. In the box write <b style="user-select:all">${o}</b> and set it to <b>Enabled</b><br>4. Press <b>Relaunch</b>, open this page again on the shop WiFi.<br>Then this box turns green.</div></div>`}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{sheets:{}}}catch(e){return {sheets:{}}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Phone storage is full!")}}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num=v=>Math.round(+v||0).toLocaleString("en-PK");
+const dmy=d=>d?d.split("-").reverse().join("-"):"";
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
+async function call(u,body){if(CLOUD)return cloudCall(u,body);const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),8000);let r;
+ try{r=await fetch(u,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"same-origin",signal:ac.signal}:{credentials:"same-origin",signal:ac.signal})}
+ catch(e){throw new Error("Failed to fetch")}finally{clearTimeout(tm)}
+ const j=await r.json().catch(()=>({error:"Bad answer"}));if(r.status===401)throw Object.assign(new Error(j.error||"Please log in."),{login:true});if(!r.ok||j.error)throw new Error(j.error||r.status);return j}
+/* ----- cloud: the boy's own sheets through Supabase (PIN checked there, never stored) ----- */
+async function bhash(bid,pin){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("MALY-PIN:BOY:"+parseInt(bid,10)+":"+String(pin).trim()));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function rpc(fn,args){if(!BC.u||!BC.k)throw new Error("Cloud link nahi. Shop se boys wala link lein.");const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),15000);let r;
+ try{r=await fetch(BC.u+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:BC.k,"Content-Type":"application/json"},body:JSON.stringify(args),signal:ac.signal})}catch(e){throw new Error("Failed to fetch")}finally{clearTimeout(tm)}
+ const j=await r.json().catch(()=>null);if(!r.ok)throw new Error((j&&j.message)||("Cloud "+r.status));return j}
+const cuid=()=>"b"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+function stamp(){const n=new Date(),p=x=>String(x).padStart(2,"0");return `${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}`}
+async function cloudCall(u,body){
+ if(u==="/api/boy/list")return ((await rpc("maly_boy_list",{}))||[]).map(b=>({id:b.id,name:b.name,pin:true}));
+ if(u==="/api/boy/login"){const sec=await bhash(body.boy,body.pin);const j=await rpc("maly_boy_pull",{p_boy:+body.boy,p_secret:sec});if(!j||j.error||!j.data)throw new Error((j&&j.error)||"Shop PC ne abhi is boy ka data nahi bheja.");
+  BC.boy=+body.boy;BC.sec=sec;localStorage.setItem(CK,JSON.stringify(BC));return {boy:j.data.boy}}
+ if(u==="/api/boy/logout"){delete BC.sec;delete BC.boy;localStorage.setItem(CK,JSON.stringify(BC));return {ok:true}}
+ if(!BC.sec)throw Object.assign(new Error("Please log in."),{login:true});
+ if(u.startsWith("/api/boy/me")){const j=await rpc("maly_boy_pull",{p_boy:BC.boy,p_secret:BC.sec});
+  if(!j||j.error||!j.data){const m=(j&&j.error)||"Data nahi mila";throw Object.assign(new Error(m),{login:/PIN|band/.test(m)})}cloudResults(j.results||[]);return j.data}
+ const kind={"/api/boy/submit":"boy_submit","/api/boy/today":"boy_today","/api/boy/order":"boy_order"}[u];if(!kind)throw new Error("Ye kaam yahan nahi hota.");
+ const r=await rpc("maly_boy_push",{p_boy:BC.boy,p_secret:BC.sec,p_uid:cuid(),p_kind:kind,p_payload:body||{}});
+ if(r!=="ok")throw Object.assign(new Error(r||"Cloud ne nahi liya"),{login:/PIN|band/.test(r||"")});
+ if(kind==="boy_submit")return {ok:true,sent_at:stamp()+" (cloud)",lines:Object.keys(body.values||{}).length,new:(body.new_rows||[]).length,locs:Object.keys(body.locs||{}).length};
+ if(kind==="boy_today")return {queued:true};return {ok:true}}
+function cloudResults(R){let seen={};try{seen=JSON.parse(localStorage.getItem("malyBoySeen"))||{}}catch(e){}let m="";
+ for(const x of R){if(seen[x.uid]||x.status==="new")continue;seen[x.uid]=1;if(x.status==="error")m="Shop PC: "+x.result;else if(x.kind==="boy_today")m="✓ "+x.result}
+ const ks=Object.keys(seen);if(ks.length>300)ks.slice(0,ks.length-300).forEach(k=>delete seen[k]);try{localStorage.setItem("malyBoySeen",JSON.stringify(seen))}catch(e){}if(m)setTimeout(()=>toast(m),400)}
+function cloudSetup(){$("#app").innerHTML=`<div class="top"><h1>MALY Water<small>Delivery boy</small></h1></div><div class="wrap"><div class="card" style="display:flex;flex-direction:column;gap:8px"><b>Pehli dafa: shop ka link chahiye</b>
+ <div class="mut">Shop PC par MALY → Settings → Online (mobile) → <b>Delivery boys ka link</b> is phone par WhatsApp karein aur wahan se kholein.</div>
+ <label class="lbl">Ya yahan likhein · Cloud address</label><input class="inp" id="cu" value="${esc(BC.u||"https://maly-cloud.ghulamaliabbasi.workers.dev")}" autocapitalize="off">
+ <label class="lbl">Publishable key</label><input class="inp" id="ck" autocapitalize="off" placeholder="sb_publishable_..."><div class="err" id="ce"></div><button class="btn pri" id="cs">Aage</button></div></div>`;
+ $("#cs").onclick=()=>{const u=$("#cu").value.trim().replace(/\/+$/,""),k=$("#ck").value.trim();if(!/^https:\/\/([a-z0-9-]+\.supabase\.co|[a-z0-9.-]+\.workers\.dev)$/i.test(u))return $("#ce").textContent="Address ghalat hai.";
+  if(/^sb_secret_/i.test(k))return $("#ce").textContent="Ye secret key hai. Publishable key daalein.";if(k.length<20)return $("#ce").textContent="Key poori paste karein.";BC.u=u;BC.k=k;localStorage.setItem(CK,JSON.stringify(BC));loginScreen()}}
+function netBadge(){return ONLINE===null?`<span class="net">…</span>`:ONLINE?`<span class="net on">● ${CLOUD?"Online":"Shop WiFi"}</span>`:`<span class="net off">● Offline</span>`}
+
+/* ----- talk to the shop ----- */
+async function sync(){const ids=Object.keys(S.sheets).join(",");
+ try{const d=await call("/api/boy/me?ids="+ids);ONLINE=true;S.boy=d.boy;S.company=d.company;
+  for(const sh of d.sheets){const old=S.sheets[sh.id];if(old&&old.lines&&old.orderKept){const pos={};old.lines.forEach((l,i)=>pos[l.line_id]=i);sh.lines.sort((a,b)=>(pos[a.line_id]??1e9)-(pos[b.line_id]??1e9))}S.sheets[sh.id]=Object.assign({e:{},extra:[],trips:[],reasons:{},locs:{}},old||{},{meta:{no:sh.no,date:sh.date,owner:sh.owner,owner_id:sh.owner_id,goes:sh.goes,vehicle:sh.vehicle,product:sh.product},lines:sh.lines,status:"OPEN",sent_at:sh.sent_at||(old&&old.sent_at)||"",alert:sh.empties_alert||10,reasonList:sh.reasons||["Ghar band","Zarurat nahi","Baad me"],shopTrips:sh.shop_trips||[]})}
+  for(const [id,st] of Object.entries(d.status||{})){const x=S.sheets[id];if(x){x.status=st.status;x.entered_at=st.entered_at;if(st.sent_at)x.sent_at=st.sent_at}}
+  save();return true}
+ catch(e){if(e.login){ONLINE=true;S.needLogin=true;return false}ONLINE=false;return false}}
+
+/* ----- screens ----- */
+async function start(){render();const ok=await sync();if(S.needLogin||!S.boy){return loginScreen()}render()}
+function render(){if(CUR&&S.sheets[CUR])return sheetScreen();home()}
+function home(){const list=Object.entries(S.sheets).sort((a,b)=>(b[1].meta.date||"").localeCompare(a[1].meta.date||""));
+ $("#app").innerHTML=`<div class="top"><h1>${esc(S.company||"MALY Water")}<small>${S.boy?esc(S.boy.name)+" · delivery":"Delivery sheet"}</small></h1>${netBadge()}</div>
+ <div class="wrap">${list.length?list.map(([id,x])=>{const t=totals(x);return `<div class="card" data-open="${id}" style="cursor:pointer">
+  <div class="cn"><b>${esc(x.meta.no)} · ${dmy(x.meta.date)}</b>${x.status==="ENTERED"?'<span class="pill">Entered at shop ✓</span>':x.status==="CANCELLED"?'<span class="pill bad">Cancelled</span>':x.sent_at?'<span class="pill blue">Sent '+esc(x.sent_at.slice(11))+'</span>':'<span class="pill bad">Not sent</span>'}</div>
+  <div class="mut">${x.lines.length} customers · given ${num(t.g)} · empties ${num(t.e)} · cash Rs ${num(t.c)}</div>
+  ${x.status&&x.status!=="OPEN"?`<button class="btn" style="margin-top:8px" data-rm="${id}">Remove from phone</button>`:""}</div>`}).join(""):`<div class="card mut">No sheet on this phone yet. At the shop (on the WiFi) press the button below.</div>`}
+ ${offCard()}
+ <button class="btn pri full" id="today">⬇ Get today's sheet · <span class="ur">آج کی شیٹ</span></button>
+ <div class="mut">${CLOUD?"Sheet internet se aati hai. Rooting par internet na ho to bhi har number phone me foran save hota hai. Kaam khatam karke sheet kholein aur <b>Send to shop</b> dabayein (internet chahiye). Shop wala dekh kar pakki karega.":"Get the sheet at the shop on the WiFi. On the road it works without internet - every number is saved on the phone at once. Back at the shop, open the sheet and press <b>Send to shop</b>. Keep this page open (do not close the tab)."}</div>
+ ${S.boy?`<button class="btn" id="out">Log out (${esc(S.boy.name)})</button>`:""}</div>`;
+ document.querySelectorAll("[data-open]").forEach(c=>c.onclick=e=>{if(e.target.closest("[data-rm]"))return;CUR=c.dataset.open;Q="";render();scrollTo(0,0)});
+ document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{if(!confirm("Remove this sheet from the phone?"))return;delete S.sheets[b.dataset.rm];save();home()});
+ $("#today").onclick=async()=>{const b=$("#today");b.disabled=true;b.textContent="Getting ...";
+  try{const r=await call("/api/boy/today",{});if(r.queued){toast("Shop PC ko kaha gaya · 2-3 minute me sheet aayegi, phir ↻ dabayein");home();return}await sync();CUR=String(r.id);render();toast(r.made?"New sheet made":"Sheet downloaded")}
+  catch(e){if(e.login){S.needLogin=true;return loginScreen()}toast(e.message==="Failed to fetch"?NOWIFI:e.message);home()}};
+ if($("#out"))$("#out").onclick=async()=>{const open=Object.values(S.sheets).some(x=>x.status==="OPEN"&&!x.sent_at);if(open&&!confirm("Some sheets are NOT sent yet. They stay on the phone. Log out?"))return;try{await call("/api/boy/logout",{})}catch(e){}S.boy=null;save();loginScreen()}}
+async function loginScreen(){if(CLOUD&&(!BC.u||!BC.k))return cloudSetup();let boys=[];try{boys=await call("/api/boy/list");ONLINE=true}catch(e){ONLINE=false}
+ $("#app").innerHTML=`<div class="top"><h1>MALY Water<small>Delivery boy login</small></h1>${netBadge()}</div><div class="wrap">
+ ${ONLINE?(boys.some(b=>b.pin)?`<div class="card" style="display:flex;flex-direction:column;gap:10px"><div><label class="lbl">Your name · <span class="ur">آپ کا نام</span></label><select class="inp" id="lb">${boys.map(b=>`<option value="${b.id}"${b.pin?"":" disabled"}>${esc(b.name)}${b.pin?"":" - no PIN yet"}</option>`).join("")}</select></div>
+ <div><label class="lbl">PIN</label><input class="inp" id="lp" type="password" inputmode="numeric" autocomplete="off"></div><div class="err" id="le"></div><button class="btn pri" id="lgo">Log in</button></div>`
+ :`<div class="card" style="display:flex;flex-direction:column;gap:8px"><b>No delivery boy has a Phone PIN yet.</b><div class="ur" style="font-size:18px;line-height:2">ابھی کسی ڈیلیوری بوائے کا فون پن نہیں بنا۔</div>
+ <div class="mut">At the shop computer (new design): <b>Delivery boys &amp; vehicles</b> &gt; <b>📱 Phone PIN</b> next to the name. Then press Refresh here.</div>
+ ${boys.length?`<div class="mut">Delivery boys: ${boys.map(b=>esc(b.name)).join(", ")}</div>`:""}<button class="btn pri" onclick="location.reload()">Refresh</button></div>`)
+ 
+ :`<div class="card err">${CLOUD?"No internet (ya cloud tak nahi pahuncha). Internet chala kar dobara kholein.":"Not on the shop WiFi. Connect to the shop WiFi to log in."}</div>${Object.keys(S.sheets).length?`<button class="btn full" id="back">Open sheets saved on this phone</button>`:""}`}</div>`;
+ if($("#back"))$("#back").onclick=()=>{S.needLogin=false;home()};
+ if($("#lgo")){const go=async()=>{try{const r=await call("/api/boy/login",{boy:$("#lb").value,pin:$("#lp").value});if(S.boy&&S.boy.id!==r.boy.id){if(!confirm("Sheets of "+S.boy.name+" are on this phone. Keep them?"))S.sheets={}}S.boy=r.boy;S.needLogin=false;save();await sync();home()}catch(e){$("#le").textContent=e.message}};
+  $("#lgo").onclick=go;$("#lp").onkeydown=e=>{if(e.key==="Enter")go()}}}
+function totals(x){let g=0,e=0,c=0,b=0,unp=0;x.lines.forEach(l=>{const v=x.e[l.line_id]||[];const gg=+v[0]||0;g+=gg;e+=+v[1]||0;c+=+v[2]||0;b+=gg*l.rate;if(l.cash_customer&&gg>0&&(+v[2]||0)+0.005<gg*l.rate)unp++});
+ (x.extra||[]).forEach(r=>{g+=+r.given||0;e+=+r.empty_back||0;c+=+r.cash||0});return {g,e,c,b,unp}}
+function sheetScreen(){const x=fixSheet(S.sheets[CUR]);const ro=x.status!=="OPEN";const t=totals(x);
+ $("#app").innerHTML=`<div class="top"><button class="btn" id="bk" style="min-height:40px;padding:6px 12px;background:#ffffff22;color:#fff;border:0">‹</button><h1>${esc(x.meta.no)} · ${dmy(x.meta.date)}<small>${esc(x.meta.owner)} customers${x.meta.vehicle?" · "+esc(x.meta.vehicle):""}</small></h1>${netBadge()}</div>
+ <div class="wrap"><div class="card tot"><div><b id="tg">${num(t.g)}</b><span class="mut">bottles given</span></div><div><b id="te">${num(t.e)}</b><span class="mut">empties back</span></div><div><b id="tc" style="color:var(--grn)">${num(t.c)}</b><span class="mut">cash (Rs)</span></div></div>
+ <div class="card" id="trc"></div>
+ <div id="tu" class="err" style="text-align:center">${t.unp?`${t.unp} cash customer(s) did not pay in full`:""}</div>
+ ${ro?`<div class="card err">${x.status==="ENTERED"?"The shop has entered this sheet. It cannot change from the phone.":"This sheet was cancelled at the shop."}</div>`:""}
+ <div style="display:flex;gap:8px"><input class="inp" id="q" placeholder="Search name or area" value="${esc(Q)}" style="flex:1">${ro?"":`<button class="btn" id="ord" style="white-space:nowrap">↕ Tarteeb</button>`}</div>
+ <div id="list" style="display:flex;flex-direction:column;gap:8px"></div>
+ ${ro?"":`<div class="card"><b>New customer (not on the list)</b><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><input class="inp" id="nn" placeholder="Name and area"><div class="f3">
+ <input class="cashi" id="ng" placeholder="Bottles" inputmode="numeric"><input class="cashi" id="ne" placeholder="Empties" inputmode="numeric"><input class="cashi" id="nc" placeholder="Cash" inputmode="decimal"></div><button class="btn" id="nadd">+ Add</button></div><div id="extra"></div></div>`}
+ <div style="height:8px"></div></div>
+ ${ro?"":`<div class="bar"><div style="flex:1" class="mut" id="sent">${x.sent_at?"Sent to shop "+esc(x.sent_at):"Not sent yet"}<br>Saved on phone ✓</div><button class="btn grn" id="send">Send to shop ➜</button></div>`}`;
+ $("#bk").onclick=()=>{CUR=null;home()};$("#q").oninput=e=>{Q=e.target.value;drawList()};drawList();drawTrips();
+ if(!ro)$("#ord").onclick=orderScreen;
+ if(!ro){drawExtra();$("#nadd").onclick=()=>{const n=$("#nn").value.trim();if(!n){toast("Write the name");return}const r={name:n,given:$("#ng").value,empty_back:$("#ne").value,cash:$("#nc").value};
+  if(![r.given,r.empty_back,r.cash].some(v=>String(v).trim())){toast("Write bottles, empties or cash");return}x.extra.push(r);x.dirty=1;save();["#nn","#ng","#ne","#nc"].forEach(s=>$(s).value="");drawExtra();upd()};
+  $("#send").onclick=send}}
+function drawList(){const x=fixSheet(S.sheets[CUR]);const ro=x.status!=="OPEN";const q=Q.toLowerCase().trim();
+ $("#list").innerHTML=x.lines.map((l,i)=>{if(q&&!`${l.name} ${l.area}`.toLowerCase().includes(q))return "";const v=x.e[l.line_id]||["","",""];const g=+v[0]||0,bill=g*l.rate,unp=l.cash_customer&&g>0&&(+v[2]||0)+0.005<bill;
+  return `<div class="cust${g||+v[1]||+v[2]?" done":""}${unp?" warn":""}" data-l="${l.line_id}"><div class="cn"><b>${i+1}. ${esc(l.name)}</b>${l.cash_customer?'<span class="pill">cash</span>':""}</div>
+  <div class="mut">${esc(l.area)}${l.due&&!(l.cash_customer&&l.due>0.5)?` · due ${l.due<0?"Adv "+num(-l.due):num(l.due)}`:""} · has ${num(l.empties)} empty${l.mobile?` · <a href="tel:${esc(l.mobile)}">call</a>`:""}</div>
+  ${l.cash_customer&&l.due>0.5?`<div style="background:#FDE6EB;color:var(--red);border-radius:8px;padding:4px 8px;margin-top:4px;font-weight:700;font-size:13.5px">Old due Rs ${num(l.due)} - collect · <span class="ur">پچھلا بقایا</span></div>`:""}
+  ${l.empties>=x.alert?`<div style="background:#FFF1DB;color:#8A5200;border-radius:8px;padding:4px 8px;margin-top:4px;font-weight:700;font-size:13px">${num(l.empties)} khali bottlein paas - wapas lo</div>`:""}
+  <div class="f3"><div><div class="step"><button data-m="0" ${ro?"disabled":""}>−</button><input data-f="0" value="${esc(v[0])}" inputmode="numeric" ${ro?"disabled":""}><button data-p="0" ${ro?"disabled":""}>+</button></div><div class="fl">Bottles given</div></div>
+  <div><div class="step"><button data-m="1" ${ro?"disabled":""}>−</button><input data-f="1" value="${esc(v[1])}" inputmode="numeric" ${ro?"disabled":""}><button data-p="1" ${ro?"disabled":""}>+</button></div><div class="fl">Empties back</div></div>
+  <div><input class="cashi" data-f="2" value="${esc(v[2])}" inputmode="decimal" placeholder="Rs" ${ro?"disabled":""}><div class="fl">${cashHint(l,g,bill)}</div></div></div>${unp?`<div class="err" style="font-size:12.5px;margin-top:4px">Cash customer: bill Rs ${num(bill)}, paid ${num(+v[2]||0)}</div>`:""}
+  ${!ro&&!g?`<div class="rs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">${x.reasonList.map(rr=>`<button class="btn" data-why="${esc(rr)}" style="min-height:40px;padding:4px;font-size:13px;${x.reasons[l.line_id]===rr?"background:#E7E8F8;color:var(--ind);border-color:var(--ind)":""}">${esc(rr)}</button>`).join("")}</div>`:(x.reasons[l.line_id]&&!g?`<div class="mut" style="margin-top:4px">Nahi di: ${esc(x.reasons[l.line_id])}</div>`:"")}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">${mapUrl(l)?`<a class="btn" style="min-height:40px;padding:8px 4px;text-align:center;text-decoration:none;font-size:13px" target="_blank" rel="noopener" href="${esc(mapUrl(l))}">📍 Raasta${l.lat!=null?"":" (area)"}</a>`:`<span></span>`}
+  ${ro?"":`<button class="btn" data-loc="1" style="min-height:40px;padding:4px;font-size:13px">${x.locs[l.line_id]?"✓ Location saved":l.lat!=null?"Location again":"Save location here"}</button>`}</div></div>`}).join("")||`<div class="card mut">No customer found.</div>`;
+ if(ro)return;
+ document.querySelectorAll(".cust[data-l]").forEach(c=>{const lid=c.dataset.l;const get=()=>(x.e[lid]=x.e[lid]||["","",""]);
+  c.querySelectorAll("input[data-f]").forEach(inp=>inp.oninput=()=>{const t=inp.value.replace(/[^0-9.]/g,"");if(t!==inp.value)inp.value=t;get()[+inp.dataset.f]=t;x.dirty=1;save();upd(c,lid)});
+  c.querySelectorAll("[data-why]").forEach(b=>b.onclick=()=>{const w=b.dataset.why;if(x.reasons[lid]===w)delete x.reasons[lid];else x.reasons[lid]=w;x.dirty=1;save();c.querySelectorAll("[data-why]").forEach(z=>{const on=x.reasons[lid]===z.dataset.why;z.style.background=on?"#E7E8F8":"";z.style.color=on?"var(--ind)":"";z.style.borderColor=on?"var(--ind)":""});upd()});
+  const lb=c.querySelector("[data-loc]");if(lb)lb.onclick=()=>{if(!navigator.geolocation||!window.isSecureContext){alert("Location needs the one-time phone setup (green 'Works without internet' on the first page).");return}
+   lb.textContent="Finding ...";navigator.geolocation.getCurrentPosition(p=>{x.locs[lid]=[p.coords.latitude,p.coords.longitude,Math.round(p.coords.accuracy)];x.dirty=1;save();lb.textContent="✓ Location saved";toast(`Saved (±${Math.round(p.coords.accuracy)} m). Goes to the shop with Send.`)},
+   e=>{lb.textContent="Save location here";alert(e.code===1?"Allow location for Chrome (phone Settings > Apps > Chrome > Permissions > Location).":"Location not found. Go outside or turn on GPS, then try again.")},{enableHighAccuracy:true,timeout:30000,maximumAge:0})};
+  c.querySelectorAll("[data-m],[data-p]").forEach(b=>b.onclick=()=>{const f=+(b.dataset.m??b.dataset.p);const a=get();let n=(+a[f]||0)+(b.dataset.p!==undefined?1:-1);if(n<0)n=0;a[f]=n?String(n):"";c.querySelector(`input[data-f="${f}"]`).value=a[f];x.dirty=1;save();upd(c,lid)})})}
+function cashHint(l,g,bill){const old=l.cash_customer&&l.due>0.5?l.due:0;if(old)return `<b style="color:var(--red)">collect ${num(bill+old)}</b>`;return "Cash"+(g?" · bill "+num(bill):"")}
+function upd(card,lid){const x=S.sheets[CUR];const t=totals(x);if(lid&&x.reasons&&(+((x.e[lid]||[])[0])||0)>0&&x.reasons[lid]){delete x.reasons[lid];save()}if(card){const rs=card.querySelector(".rs");if(rs)rs.style.display=(+((x.e[lid]||[])[0])||0)>0?"none":"grid"}if($("#trc"))drawTripsLite(t);$("#tg").textContent=num(t.g);$("#te").textContent=num(t.e);$("#tc").textContent=num(t.c);$("#tu").textContent=t.unp?`${t.unp} cash customer(s) did not pay in full`:"";
+ if($("#sent")&&x.dirty)$("#sent").innerHTML=(x.sent_at?"Changed after sending - send again":"Not sent yet")+"<br>Saved on phone ✓";
+ if(card){const v=x.e[lid]||[];const l=x.lines.find(z=>String(z.line_id)===String(lid));const g=+v[0]||0,bill=g*l.rate;card.classList.toggle("done",!!(g||+v[1]||+v[2]));card.classList.toggle("warn",!!(l.cash_customer&&g>0&&(+v[2]||0)+0.005<bill));
+  card.querySelectorAll(".fl")[2].innerHTML=cashHint(l,g,bill)}}
+function fixSheet(x){x.trips=x.trips||[];x.reasons=x.reasons||{};x.locs=x.locs||{};x.extra=x.extra||[];x.alert=x.alert||10;x.reasonList=x.reasonList||["Ghar band","Zarurat nahi","Baad me"];x.shopTrips=x.shopTrips||[];return x}
+function drawTrips(){const x=fixSheet(S.sheets[CUR]);const ro=x.status!=="OPEN";if(!x.trips.length)x.trips=[["",""]];const t=totals(x);
+ const out=x.trips.reduce((a,r)=>a+(+r[0]||0)-(+r[1]||0),0),anyBack=x.trips.every(r=>String(r[1]).trim()!==""),anyLoad=x.trips.some(r=>String(r[0]).trim()!=="");
+ $("#trc").innerHTML=`<div class="cn"><b>Gaadi ka hisaab · <span class="ur">گاڑی</span></b><span class="mut">${esc(x.meta.vehicle||"")}</span></div>
+ ${x.trips.map((r,i)=>`<div style="margin-top:8px"><div class="mut">Chakkar ${i+1}</div><div class="f3" style="grid-template-columns:1fr 1fr ${x.trips.length>1&&!ro?"44px":""};margin-top:2px"><div><input class="cashi" data-tl="${i}" value="${esc(r[0])}" inputmode="numeric" placeholder="0" ${ro?"disabled":""}><div class="fl">Bhari lad kar gayi</div></div><div><input class="cashi" data-tb="${i}" value="${esc(r[1])}" inputmode="numeric" placeholder="-" ${ro?"disabled":""}><div class="fl">Bhari wapas aayi</div></div>${x.trips.length>1&&!ro?`<button class="btn" data-tx="${i}" style="min-height:44px;padding:0">✕</button>`:""}</div></div>`).join("")}
+ ${ro?"":`<button class="btn full" id="tadd" style="margin-top:8px;min-height:40px">+ Aik aur chakkar</button>`}
+ ${anyLoad?`<div style="margin-top:8px;font-weight:600">Nikli ${num(out)} · di ${num(t.g)} ${anyBack?(Math.abs(out-t.g)<0.5?'<span class="pill">theek</span>':`<span class="pill bad">${num(Math.abs(out-t.g))} ${out>t.g?"kam di / gum":"zyada di"}</span>`):'<span class="mut">(shaam ka count baqi)</span>'}</div>`:""}
+ ${x.shopTrips.length?`<div class="mut" style="margin-top:4px">Shop ne likha: ${x.shopTrips.map((r,i)=>`chakkar ${i+1}: ${num(r[0])}/${r[1]==null?"-":num(r[1])}`).join(" · ")}</div>`:""}`;
+ if(ro)return;
+ document.querySelectorAll("[data-tl],[data-tb]").forEach(inp=>inp.oninput=()=>{const t_=inp.value.replace(/[^0-9]/g,"");if(t_!==inp.value)inp.value=t_;const i=+(inp.dataset.tl??inp.dataset.tb);x.trips[i][inp.dataset.tl!==undefined?0:1]=t_;x.dirty=1;save();clearTimeout(drawTrips._t);drawTrips._t=setTimeout(()=>{const a=document.activeElement;const k=a&&(a.dataset.tl!==undefined?"tl":a.dataset.tb!==undefined?"tb":"");const idx=a&&(a.dataset.tl??a.dataset.tb);drawTrips();if(k){const n=document.querySelector(`[data-${k}="${idx}"]`);n&&(n.focus(),n.setSelectionRange(n.value.length,n.value.length))}},700)});
+ document.querySelectorAll("[data-tx]").forEach(b=>b.onclick=()=>{if(!confirm("Remove this trip?"))return;x.trips.splice(+b.dataset.tx,1);x.dirty=1;save();drawTrips()});
+ $("#tadd").onclick=()=>{x.trips.push(["",""]);save();drawTrips();const n=document.querySelector(`[data-tl="${x.trips.length-1}"]`);n&&n.focus()}}
+function drawTripsLite(t){const x=S.sheets[CUR];const el=$("#trc");if(!el||document.activeElement&&el.contains(document.activeElement))return;drawTrips()}
+function mapUrl(l){return l.lat!=null&&l.lng!=null?`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`:(l.address||l.area?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.address,l.area,"Naushahro Feroze"].filter(Boolean).join(", "))}`:"")}
+function orderScreen(){const x=fixSheet(S.sheets[CUR]);const own=!x.meta.owner_id||!S.boy||x.meta.owner_id===S.boy.id;let L=x.lines.slice();
+ const paint=()=>{$("#app").innerHTML=`<div class="top"><h1>Route order · <span class="ur">ترتیب</span><small>${esc(x.meta.owner)} customers</small></h1>${netBadge()}</div>
+ <div class="wrap"><div class="mut">Put the customers in the order you visit them. ▲ ▼ moves one step, ⤒ to the top. Next sheets (printed and on the phone) come in this order.${own?"":" <b style='color:var(--red)'>These are another boy's customers: the order changes only on this phone.</b>"}</div>
+ ${L.map((l,i)=>`<div class="cust" style="display:flex;align-items:center;gap:8px;padding:8px 10px"><b style="width:26px;text-align:right">${i+1}</b><div style="flex:1;min-width:0"><b>${esc(l.name)}</b><div class="mut">${esc(l.area)}</div></div>
+ <button class="btn" data-top="${i}" style="min-height:40px;padding:4px 10px" aria-label="to top">⤒</button><button class="btn" data-up="${i}" style="min-height:40px;padding:4px 12px" aria-label="up">▲</button><button class="btn" data-dn="${i}" style="min-height:40px;padding:4px 12px" aria-label="down">▼</button></div>`).join("")}
+ <div style="height:8px"></div></div><div class="bar"><button class="btn" id="ocx" style="flex:1">Cancel</button><button class="btn grn" id="ook" style="flex:2">✔ Save order</button></div>`;
+  const mv=(i,j)=>{if(j<0||j>=L.length)return;const [a]=L.splice(i,1);L.splice(j,0,a);const y=scrollY;paint();scrollTo(0,y)};
+  document.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));document.querySelectorAll("[data-dn]").forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
+  document.querySelectorAll("[data-top]").forEach(b=>b.onclick=()=>mv(+b.dataset.top,0));
+  $("#ocx").onclick=()=>sheetScreen();
+  $("#ook").onclick=async()=>{x.lines=L;x.orderKept=1;x.orderDirty=own?1:0;save();if(own){try{await call("/api/boy/order",{sheet_id:+CUR,cids:L.map(l=>l.cid)});x.orderDirty=0;save();ONLINE=true;toast("Order saved. Next sheets come in this order.")}catch(e){if(e.login){toast("Saved on phone - log in at the shop to send it")}else toast(e.message==="Failed to fetch"?"Saved on phone. Goes to the shop with Send.":e.message)}}else toast("Order saved on this phone.");sheetScreen()}};
+ paint();scrollTo(0,0)}
+function drawExtra(){const x=S.sheets[CUR];$("#extra").innerHTML=(x.extra||[]).map((r,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:8px 0;margin-top:8px"><div><b>${esc(r.name)}</b><div class="mut">bottles ${esc(r.given||0)} · empties ${esc(r.empty_back||0)} · cash ${esc(r.cash||0)}</div></div><button class="btn" data-x="${i}" style="min-height:40px">✕</button></div>`).join("");
+ document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{if(!confirm("Remove this line?"))return;x.extra.splice(+b.dataset.x,1);x.dirty=1;save();drawExtra();upd()})}
+async function send(){const x=S.sheets[CUR];const b=$("#send");b.disabled=true;b.textContent="Sending ...";
+ const values={};Object.entries(x.e).forEach(([k,v])=>{if(v.some(z=>String(z).trim()))values[k]=v});
+ try{fixSheet(x);const r=await call("/api/boy/submit",{sheet_id:+CUR,values,new_rows:x.extra||[],reasons:x.reasons,locs:x.locs,trips:x.trips.filter(t=>String(t[0]).trim()!==""||String(t[1]).trim()!==""),order:x.orderDirty?x.lines.map(l=>l.cid):null,saved_at:new Date().toISOString()});x.orderDirty=0;x.sent_at=r.sent_at;x.dirty=0;save();ONLINE=true;sheetScreen();x.locs={};save();toast(`Sent ✓ ${r.lines} customers${r.new?" + "+r.new+" new":""}${r.locs?" · "+r.locs+" location(s)":""}. The shop will check and save.`)}
+ catch(e){b.disabled=false;b.textContent="Send to shop ➜";if(e.login){toast("Log in again - your numbers stay on the phone");S.needLogin=true;save();return loginScreen()}
+  ONLINE=e.message!=="Failed to fetch";const msg=ONLINE?e.message:(CLOUD?"No internet. Numbers are safe on the phone - send when internet is back.":"Not on the shop WiFi. Numbers are safe on the phone - send at the shop.");toast(msg);
+  const st=$("#sent");if(st)st.innerHTML=`<span style="color:var(--red);font-weight:600">Not sent: ${esc(ONLINE?e.message:(CLOUD?"no internet":"not on the shop WiFi"))}</span><br>Saved on phone ✓`}}
+addEventListener("online",()=>{sync().then(render)});addEventListener("offline",()=>{ONLINE=false;render()});
+start();
+</script>
+</body>
+</html>
