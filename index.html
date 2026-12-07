@@ -523,8 +523,14 @@ if(CLOUD){
   const draw=async()=>{if(!$("#shl")){clearInterval(SV);return}try{const L=await phList();if(!$("#shl"))return;
     $("#shl").innerHTML=L.map(p=>{const s=ST[p.status]||[p.status,"w"];const res=p.result||{};
      const ttl=p.kind==="delivery"?`Delivery${res.no?" · "+res.no:p.sheet_no?" · "+p.sheet_no:""}`:`Recovery${res.collector?" · "+res.collector:""}`;
-     return `<div class="row" ${p.status==="ready"?`data-rv="${esc(p.uid)}" style="cursor:pointer"`:""}><div style="flex:1;min-width:0"><b>${esc(ttl)}</b><div class="mut">${esc(new Date(p.created_at).toLocaleString())}${p.message?` · <span style="color:${p.status==="applied"?"#13753F":"var(--red)"}">${esc(p.message)}</span>`:""}</div></div><span class="st ${s[1]}">${esc(s[0])}</span></div>`}).join("")||`<div class="mut">Abhi koi sheet nahi bheji</div>`;
-    $("#shl").querySelectorAll("[data-rv]").forEach(x=>x.onclick=()=>{clearInterval(SV);reviewSheet(L.find(p=>p.uid===x.dataset.rv))})}
+     return `<div class="row" ${p.status==="ready"?`data-rv="${esc(p.uid)}" style="cursor:pointer"`:""}><div style="flex:1;min-width:0"><b>${esc(ttl)}</b><div class="mut">${esc(new Date(p.created_at).toLocaleString())}${p.message?` · <span style="color:${p.status==="applied"?"#13753F":"var(--red)"}">${esc(p.message)}</span>`:""}</div></div><span class="st ${s[1]}">${esc(s[0])}</span>${["new","ready","error","failed"].includes(p.status)?`<button class="btn sm" data-pdel="${esc(p.uid)}" title="Photo saaf nahi thi? Delete karein" style="margin-left:6px;color:#B0123F">🗑</button>`:""}</div>`}).join("")||`<div class="mut">Abhi koi sheet nahi bheji</div>`;
+    $("#shl").querySelectorAll("[data-rv]").forEach(x=>x.onclick=e=>{if(e.target.closest("[data-pdel]"))return;clearInterval(SV);reviewSheet(L.find(p=>p.uid===x.dataset.rv))});
+    $("#shl").querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async e=>{e.stopPropagation();if(!confirm("Ye photo delete karni hai? (system me kuch nahi bana, sirf photo hategi)"))return;
+     b.disabled=true;try{const t=await tok();if(!t)throw new Error("Dobara login karein.");
+      const r=await tfetch(C.u+"/rest/v1/maly_photos?uid=eq."+encodeURIComponent(b.dataset.pdel)+"&status=in.(new,ready,error,failed)",{method:"DELETE",headers:{...H(t),"Prefer":"return=representation"}},15000);
+      if(!r.ok)throw new Error(r.status===401||r.status===403?"Delete ki ijazat nahi. Supabase me MALY_cloud_photo_delete.sql chalayein.":"Delete nahi hui ("+r.status+")");
+      const j=await r.json().catch(()=>[]);if(!j.length)throw new Error("Delete nahi hui. Ho sakta hai PC ne parhna shuru kar diya ho, ya Supabase me MALY_cloud_photo_delete.sql abhi nahi chala.");
+      toast("🗑 Photo delete ho gayi. Nayi photo bhej dein.");draw()}catch(x){toast(x.message);b.disabled=false}});}
    catch(e){if($("#shl"))$("#shl").textContent=e.message}};
   $("#shr").onclick=draw;await draw();SV=setInterval(draw,20000)};
  const shrink=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f);const im=new Image();
