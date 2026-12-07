@@ -127,8 +127,9 @@ function bindCommon(){const app=$("#app");
  app.querySelectorAll("[data-stm]").forEach(r=>r.onclick=()=>{const d=(S.done||[]).find(z=>z.uid===r.dataset.stm);if(!d)return;const x=(S.stmts||[]).find(z=>z.uid===d.uid)||{uid:d.uid,cid:d.customer_id,name:String(d.title||"").replace("Statement · ",""),start:d.start,end:d.end,at:Date.now()};openStmt(x)})}
 function go(k){if(k==="sheet"){if(sheetsView)sheetsView();return}
  const F={plant:formPlant,custnew:()=>custForm(),stmt:()=>stmtForm(),boycust:boyCust,lists:listsView,plantv:plantView,mksheet:sheetMake,salary:salaryView};if(F[k])return F[k]();form(k)}
-function repSum(a,b){const R=S.snap.rep||{days:[]};const o={s:0,b:0,p:0,c:0,e:0,n:0};for(const x of R.days)if(x[0]>=a&&x[0]<=b){o.s+=x[1];o.b+=x[2];o.p+=x[3];o.c+=x[4];o.e+=x[5];o.n+=x[6]}o.in=o.p+o.c;return o}
-const chg=(v,p,what,bad)=>{if(p==null)return "";const good=x=>(x>=0)!==!!bad;if(!p)return v&&what?`<i class="${good(1)?"up":"dn"}">▲ ${what} 0 tha</i>`:"";const k=Math.round((v-p)/p*100);return `<i class="${good(k)?"up":"dn"}">${k>=0?"▲":"▼"} ${Math.abs(k)}%${what?" "+what+" se":""}</i>`};
+function repSum(a,b){const R=S.snap.rep||{days:[]};const o={s:0,b:0,p:0,c:0,e:0,n:0,k:0};for(const x of R.days)if(x[0]>=a&&x[0]<=b){o.s+=x[1];o.b+=x[2];o.p+=x[3];o.c+=x[4];o.e+=x[5];o.n+=x[6];o.k+=x[7]||0}o.in=o.p+o.c;return o}
+function repFirst(){const R=S.snap.rep||{days:[]};const d=R.days.find(x=>x[1]||x[3]||x[4]||x[5]);return d?d[0]:today()}
+const chg=(v,p,what,bad)=>{if(p==null)return "";const good=x=>(x>=0)!==!!bad;if(!p)return "";const k=Math.round((v-p)/p*100);return `<i class="${good(k)?"up":"dn"}">${k>=0?"▲":"▼"} ${Math.abs(k)}%${what?" "+what+" se":""}</i>`};
 
 const WD=["Itwaar","Peer","Mangal","Budh","Jumerat","Juma","Hafta"],MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
 const wdOf=iso=>WD[new Date(iso+"T12:00:00").getDay()];
@@ -207,28 +208,41 @@ function repTab(){const app=$("#app");const sn=S.snap;const R=sn.rep;topInfo();
  const P={today:["Aaj",t,t,addDays(t,-1),addDays(t,-1),"kal"],week:["7 din",addDays(t,-6),t,addDays(t,-13),addDays(t,-7),"pichhle 7 din"],
   month:["Mahina",m0,t,null,null,"pichhle mahine"],q:["3 mahine",R.from,t,null,null,""]};
  {const pm=addDays(m0,-1).slice(0,8)+"01";const n=+t.slice(8,10);let pe=addDays(pm,n-1);if(pe>=m0)pe=addDays(m0,-1);P.month[3]=pm;P.month[4]=pe}
- const [lbl,a,b,pa,pb,pw]=P[RP];const S_=repSum(a,b);const PV=pa&&pa>=R.from?repSum(pa,pb):null;
+ const [lbl,a,b,pa,pb,pw]=P[RP];const S_=repSum(a,b);const F0=repFirst();const PV=pa&&pa>=R.from&&pa>=F0?repSum(pa,pb):null;
+ const firstNote=pa&&!PV?`<i class="mut" style="font-style:normal">muqabla abhi nahi (data ${dmy(F0)} se)</i>`:"";
+ const CS=(sn.customers||[]);const due=CS.reduce((x,c)=>x+Math.max(0,c.balance||0),0);const held=CS.reduce((x,c)=>x+Math.max(0,c.held||0),0);
+ const top=CS.filter(c=>(c.balance||0)>0.5).sort((x,y)=>y.balance-x.balance).slice(0,5);const dChg=(S_.s-S_.c)-S_.p;
  // bars
- let bars=[];if(RP==="q"){for(let e=t;e>=R.from;e=addDays(e,-7)){const s=addDays(e,-6);bars.unshift({l:`${dmy(s<R.from?R.from:s)} – ${dmy(e)}`,v:repSum(s<R.from?R.from:s,e).s,t:e===t})}}
- else{const s0=RP==="month"?m0:addDays(t,-6);for(let d=s0;d<=t;d=addDays(d,1))bars.push({l:dmy(d),v:repSum(d,d).s,t:d===t})}
+ const R0=F0>R.from?F0:R.from;let bars=[];if(RP==="q"){for(let e=t;e>=R0;e=addDays(e,-7)){const s=addDays(e,-6);bars.unshift({l:`${dmy(s<R0?R0:s)} – ${dmy(e)}`,v:repSum(s<R0?R0:s,e).s,t:e===t})}}
+ else{let s0=RP==="month"?m0:addDays(t,-6);if(RP==="today")s0=addDays(t,-6);if(s0<F0)s0=F0;for(let d=s0;d<=t;d=addDays(d,1))bars.push({l:dmy(d),v:repSum(d,d).s,t:d===t})}
  const mx=Math.max(1,...bars.map(x=>x.v));
  const agg=(rows,ki,vi)=>{const o={};for(const r of rows)if(r[0]>=a&&r[0]<=b){const k=r[ki];o[k]=o[k]||[0,0];o[k][0]+=r[vi[0]];if(vi[1]!=null)o[k][1]+=r[vi[1]]}return Object.entries(o)};
- const boys=agg(R.boys,1,[2,3]).sort((x,y)=>y[1][1]-x[1][1]);const bmx=Math.max(1,...boys.map(x=>x[1][1]));
+ const bo={};for(const r of R.boys)if(r[0]>=a&&r[0]<=b){const o=bo[r[1]]=bo[r[1]]||[0,0,0,0];o[0]+=r[2];o[1]+=r[3];o[2]+=r[4]||0;o[3]+=r[5]||0}
+ const boys=Object.entries(bo).sort((x,y)=>y[1][1]-x[1][1]);
  const routes=agg(R.routes,1,[2,3]).sort((x,y)=>y[1][0]-x[1][0]);
  const cats=agg(R.cats,1,[2]).sort((x,y)=>y[1][0]-x[1][0]);const cmx=Math.max(1,...cats.map(x=>x[1][0]));
  app.innerHTML=`<div class="seg">${Object.entries(P).map(([k,v])=>`<button data-p="${k}" class="${RP===k?"on":""}">${v[0]}</button>`).join("")}</div>
  <div class="mut" style="text-align:center">${a===b?dmy(a)+"-"+a.slice(0,4):`${dmy(a)} se ${dmy(b)}`} · data ${esc(sn.made)} tak</div>
- <div class="kg"><div class="kp"><span>Sale · ${num(S_.n)} bill</span><b>${rsk(S_.s)}</b>${PV?chg(S_.s,PV.s,pw):""}</div><div class="kp"><span>Bottle</span><b>${num(S_.b)}</b>${PV?chg(S_.b,PV.b,pw):""}</div>
-  <div class="kp"><span>Wasooli</span><b>${rsk(S_.in)}</b>${PV?chg(S_.in,PV.in,pw):""}</div><div class="kp"><span>Kharcha</span><b>${rsk(S_.e)}</b>${PV?chg(S_.e,PV.e,pw,1):""}</div></div>
+ <div class="card"><div class="mut">${lbl==="Aaj"?"Aaj":lbl} galle me aaya (cash)</div><div style="font-size:28px;font-weight:800">${rs(S_.in)}</div>
+  <div class="mut">Kharcha ${rs(S_.e)} · bacha <b style="color:${S_.in-S_.e>=0?"#13753F":"var(--red)"}">${rs(S_.in-S_.e)}</b></div>${PV?`<div style="margin-top:2px">${chg(S_.in,PV.in,pw)}</div>`:firstNote}</div>
+ <div class="kg"><div class="kp"><span>Sale · ${num(S_.n)} bill</span><b>${rsk(S_.s)}</b>${PV?chg(S_.s,PV.s,pw):""}</div><div class="kp"><span>Bottle gayi</span><b>${num(S_.b)}</b><i class="mut" style="font-style:normal">${num(S_.k)} khali wapas</i></div></div>
+ <div class="card"><b>Wasooli kahan se aayi</b>${S_.in?`<div class="prog" style="margin-top:8px;display:flex"><div style="width:${Math.round(S_.c/S_.in*100)}%;background:#1D9E75"></div><div style="width:${Math.round(S_.p/S_.in*100)}%;background:#7F77DD"></div></div>
+  <div class="row"><span style="flex:1"><span style="color:#1D9E75">●</span> Is sale ka cash</span><b>${rs(S_.c)}</b></div>
+  <div class="row"><span style="flex:1"><span style="color:#7F77DD">●</span> Purana baqaya / bill wasooli</span><b>${rs(S_.p)}</b></div>`:`<div class="mut" style="padding:6px 0">Koi wasooli nahi</div>`}
+  ${S_.s-S_.c>0.5?`<div class="row mut"><span style="flex:1">Sale jo udhaar gayi</span><span>${rs(S_.s-S_.c)}</span></div>`:""}</div>
+ <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Market me baqaya</b><b style="color:var(--red);font-size:18px">${rs(due)}</b></div>
+  <div class="mut">${Math.abs(dChg)<1?"":`${lbl==="Aaj"?"aaj":"is muddat me"} <b style="color:${dChg<=0?"#13753F":"var(--red)"}">${rs(Math.abs(dChg))} ${dChg<=0?"kam hua":"barha"}</b> · `}${num(held)} bottle customers ke paas</div>
+  ${top.map(c=>`<div class="row tap" data-cu="${c.id}"><span style="flex:1">${esc(c.name)}${c.area?` <span class="mut">· ${esc(c.area)}</span>`:""}</span><b>${rs(c.balance)}</b></div>`).join("")}
+  ${top.length?`<button class="btn sm" id="alld" style="margin-top:6px">Sab baqaya dekhein</button>`:""}</div>
+ <div class="card"><b>Boy ka hisaab</b>${boys.length?`<div style="display:grid;grid-template-columns:1.5fr .6fr 1fr 1fr .7fr;gap:4px;font-size:12px;margin-top:6px" class="mut"><span>Boy</span><span>Btl</span><span>Sale</span><span>Cash laya</span><span>Khali</span></div>
+  ${boys.map(([k,v])=>`<div style="display:grid;grid-template-columns:1.5fr .6fr 1fr 1fr .7fr;gap:4px;padding:6px 0;border-top:1px solid var(--line);font-size:14px"><b style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</b><span>${num(v[0])}</span><span>${rsk(v[1])}</span><span>${rsk(v[2])}</span><span>${num(v[3])}</span></div>`).join("")}`:`<div class="mut" style="padding:6px 0">Koi sale nahi</div>`}</div>
  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${RP==="q"?"Hafta-war sale":"Roz ki sale"}</b><span class="mut" id="bt">bar par tap karein</span></div>
   <div class="bars">${bars.map((x,i)=>`<div data-i="${i}" class="${x.t?"t":""}" style="height:${Math.max(2,Math.round(x.v/mx*100))}%"></div>`).join("")}</div>
   <div style="display:flex;justify-content:space-between" class="mut"><span>${esc(bars[0]?bars[0].l.split(" – ")[0]:"")}</span><span>sab se zyada ${rsk(mx>1?mx:0)}</span><span>${esc(bars.length?bars[bars.length-1].l.split(" – ").pop():"")}</span></div></div>
- <div class="card"><b>Wasooli vs sale</b>${S_.s?`<div class="prog" style="margin-top:8px"><div style="width:${Math.min(100,Math.round(S_.in/S_.s*100))}%"></div></div><div class="mut" style="margin-top:4px">${Math.round(S_.in/S_.s*100)}% · sale ${rs(S_.s)} · aaya ${rs(S_.in)}${S_.in<S_.s?` · udhaar bana ${rs(S_.s-S_.in)}`:""}</div>`:`<div class="mut">Is waqt me koi sale nahi</div>`}
-  ${routes.filter(r=>r[1][0]>0).map(([k,v])=>`<div class="row"><span style="flex:1">${esc(k)}</span><span class="mut">${rsk(v[0])}</span><b style="width:56px;text-align:right;color:${v[1]/v[0]>=.8?"#13753F":v[1]/v[0]>=.5?"var(--amb)":"var(--red)"}">${Math.round(v[1]/v[0]*100)}%</b></div>`).join("")}</div>
- <div class="card"><b>Boy-wise sale</b>${boys.map(([k,v])=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><b style="font-weight:600">${esc(k)}</b><span>${num(v[0])} btl · <b>${rsk(v[1])}</b></span></div><div class="prog thin"><div style="width:${Math.round(v[1]/bmx*100)}%;background:#7F95D1"></div></div></div>`).join("")||`<div class="mut" style="padding:6px 0">Koi sale nahi</div>`}</div>
- <div class="card"><b>Kharcha · qisam-war</b> <span class="mut">kul ${rs(S_.e)}</span>${cats.map(([k,v])=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><b>${rs(v[0])}</b></div><div class="prog thin"><div style="width:${Math.round(v[0]/cmx*100)}%;background:#E58A62"></div></div></div>`).join("")||`<div class="mut" style="padding:6px 0">Koi kharcha nahi</div>`}</div>
- <div class="card"><b>Bacha (wasooli − kharcha)</b><div style="font-size:22px;font-weight:700;margin-top:4px;color:${S_.in-S_.e>=0?"#13753F":"var(--red)"}">${rs(S_.in-S_.e)}</div><div class="mut">Sirf andaza: is me plant ka maal aur salary ka hisaab alag ho sakta hai.</div></div>`;
+ <div class="card"><b>Kharcha · qisam-war</b> <span class="mut">kul ${rs(S_.e)}</span>${cats.map(([k,v])=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span>${esc(k)}</span><b>${rs(v[0])}</b></div><div class="prog thin"><div style="width:${Math.round(v[0]/cmx*100)}%;background:#E58A62"></div></div></div>`).join("")||`<div class="mut" style="padding:6px 0">Koi kharcha nahi</div>`}</div>`;
  app.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{RP=x.dataset.p;repTab()});
+ app.querySelectorAll("[data-cu]").forEach(x=>x.onclick=()=>{const c=(S.snap.customers||[]).find(z=>z.id===+x.dataset.cu);if(c)custView(c)});
+ const ad=$("#alld");if(ad)ad.onclick=()=>{TAB="cust";CF="due";render()};
  app.querySelectorAll(".bars div").forEach(x=>x.onclick=()=>{const z=bars[+x.dataset.i];app.querySelectorAll(".bars div").forEach(y=>y.classList.toggle("sel",y===x));$("#bt").textContent=`${z.l}: ${rs(z.v)}`})}
 
 /* ---------- more owner functions: customer, statement, boy customers, void, plant stock, sheet, salary, lists ---------- */
