@@ -1,5 +1,5 @@
 // MALY owner page: keeps the page on the phone so it opens without internet. Data (Supabase) is never cached here.
-const C = "maly-owner-cloud-v8";
+const C = "maly-owner-cloud-v9";
 const FILES = ["./", "./index.html", "./icon192.png", "./icon512.png", "./manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

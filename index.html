@@ -494,7 +494,7 @@ if(CLOUD){
   if(ch){save();if(!FORM)render()}};
  loginView=async function(){const app=$("#app");
   if(!C.u||!C.k){app.innerHTML=`<div class="card"><b>Pehli dafa: cloud jorein</b><div class="mut" style="margin:4px 0 10px">Ye sirf aik dafa. Supabase ka Project URL aur publishable/anon key daalein (secret key nahi).</div>
-   <label class="mut">Project URL</label><input id="cu" class="inp" value="https://maly-cloud.ghulamaliabbasi.workers.dev" autocapitalize="off" autocorrect="off" spellcheck="false">
+   <label class="mut">Project URL</label><input id="cu" class="inp" value="${/\.workers\.dev$/i.test(location.hostname)?location.origin:"https://maly-cloud.ghulamaliabbasi.workers.dev"}" autocapitalize="off" autocorrect="off" spellcheck="false">
    <label class="mut" style="display:block;margin-top:8px">Publishable / anon key</label><input id="ck" class="inp" placeholder="sb_publishable_... ya eyJ..." autocapitalize="off" autocorrect="off" spellcheck="false">
    <div id="ce" style="color:#c0264f;margin-top:6px"></div><button id="cs" class="btn pri" style="margin-top:10px;width:100%">Aage</button></div>`;
    document.getElementById("cs").onclick=()=>{const u=document.getElementById("cu").value.trim().replace(/\/+$/,""),k=document.getElementById("ck").value.trim();
