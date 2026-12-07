@@ -61,7 +61,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num=v=>Math.round(+v||0).toLocaleString("en-PK");
-const dmy=d=>d?d.split("-").reverse().join("-"):"";
+const dmy=d=>d?d.split("-").reverse().join("-"):"Blank sheet";
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
 async function call(u,body){if(CLOUD)return cloudCall(u,body);const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),8000);let r;
  try{r=await fetch(u,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"same-origin",signal:ac.signal}:{credentials:"same-origin",signal:ac.signal})}
