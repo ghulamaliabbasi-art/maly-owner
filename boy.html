@@ -100,8 +100,8 @@ function netBadge(){return ONLINE===null?`<span class="net">…</span>`:ONLINE?`
 
 /* ----- talk to the shop ----- */
 async function sync(){const ids=Object.keys(S.sheets).join(",");
- try{const d=await call("/api/boy/me?ids="+ids);ONLINE=true;S.boy=d.boy;S.company=d.company;
-  for(const sh of d.sheets){const old=S.sheets[sh.id];if(old&&old.lines&&old.orderKept){const pos={};old.lines.forEach((l,i)=>pos[l.line_id]=i);sh.lines.sort((a,b)=>(pos[a.line_id]??1e9)-(pos[b.line_id]??1e9))}S.sheets[sh.id]=Object.assign({e:{},extra:[],trips:[],reasons:{},locs:{}},old||{},{meta:{no:sh.no,date:sh.date,owner:sh.owner,owner_id:sh.owner_id,goes:sh.goes,vehicle:sh.vehicle,product:sh.product},lines:sh.lines,status:"OPEN",sent_at:sh.sent_at||(old&&old.sent_at)||"",alert:sh.empties_alert||10,reasonList:sh.reasons||["Ghar band","Zarurat nahi","Baad me"],shopTrips:sh.shop_trips||[]})}
+ try{const d=await call("/api/boy/me?ids="+ids);ONLINE=true;S.boy=d.boy;S.company=d.company;S.routes=d.routes||null;
+  for(const sh of d.sheets){const old=S.sheets[sh.id];if(old&&old.lines&&old.orderKept){const pos={};old.lines.forEach((l,i)=>pos[l.line_id]=i);sh.lines.sort((a,b)=>(pos[a.line_id]??1e9)-(pos[b.line_id]??1e9))}S.sheets[sh.id]=Object.assign({e:{},extra:[],trips:[],reasons:{},locs:{}},old||{},{meta:{no:sh.no,date:sh.date,route:sh.route||"",owner:sh.owner,owner_id:sh.owner_id,goes:sh.goes,vehicle:sh.vehicle,product:sh.product},lines:sh.lines,status:"OPEN",sent_at:sh.sent_at||(old&&old.sent_at)||"",alert:sh.empties_alert||10,reasonList:sh.reasons||["Ghar band","Zarurat nahi","Baad me"],shopTrips:sh.shop_trips||[]})}
   for(const [id,st] of Object.entries(d.status||{})){const x=S.sheets[id];if(x){x.status=st.status;x.entered_at=st.entered_at;if(st.sent_at)x.sent_at=st.sent_at}}
   save();return true}
  catch(e){if(e.login){ONLINE=true;S.needLogin=true;return false}ONLINE=false;return false}}
@@ -112,18 +112,22 @@ function render(){if(CUR&&S.sheets[CUR])return sheetScreen();home()}
 function home(){const list=Object.entries(S.sheets).sort((a,b)=>(b[1].meta.date||"").localeCompare(a[1].meta.date||""));
  $("#app").innerHTML=`<div class="top"><h1>${esc(S.company||"MALY Water")}<small>${S.boy?esc(S.boy.name)+" · delivery":"Delivery sheet"}</small></h1>${netBadge()}</div>
  <div class="wrap">${list.length?list.map(([id,x])=>{const t=totals(x);return `<div class="card" data-open="${id}" style="cursor:pointer">
-  <div class="cn"><b>${esc(x.meta.no)} · ${dmy(x.meta.date)}</b>${x.status==="ENTERED"?'<span class="pill">Entered at shop ✓</span>':x.status==="CANCELLED"?'<span class="pill bad">Cancelled</span>':x.sent_at?'<span class="pill blue">Sent '+esc(x.sent_at.slice(11))+'</span>':'<span class="pill bad">Not sent</span>'}</div>
+  <div class="cn"><b>${esc(x.meta.no)} · ${dmy(x.meta.date)}${x.meta.route?` · ${esc(x.meta.route)}`:""}</b>${x.status==="ENTERED"?'<span class="pill">Entered at shop ✓</span>':x.status==="CANCELLED"?'<span class="pill bad">Cancelled</span>':x.sent_at?'<span class="pill blue">Sent '+esc(x.sent_at.slice(11))+'</span>':'<span class="pill bad">Not sent</span>'}</div>
   <div class="mut">${x.lines.length} customers · given ${num(t.g)} · empties ${num(t.e)} · cash Rs ${num(t.c)}</div>
   ${x.status&&x.status!=="OPEN"?`<button class="btn" style="margin-top:8px" data-rm="${id}">Remove from phone</button>`:""}</div>`}).join(""):`<div class="card mut">No sheet on this phone yet. At the shop (on the WiFi) press the button below.</div>`}
  ${offCard()}
- <button class="btn pri full" id="today">⬇ Get today's sheet · <span class="ur">آج کی شیٹ</span></button>
+ ${S.routes?`<div style="font-weight:700;margin:6px 0 4px">⬇ Aaj kaun si sheet nikalni hai? · <span class="ur">آج کی شیٹ</span></div>
+ <div style="display:flex;gap:8px">${["A","B"].map(k=>`<button class="btn full${S.routes.next===k?" pri":""}" data-rt="${k}" style="flex:1">${esc(S.routes[k])}${S.routes.next===k?"<br><small>(aaj ki baari)</small>":""}</button>`).join("")}</div>`
+ :`<button class="btn pri full" id="today">⬇ Get today's sheet · <span class="ur">آج کی شیٹ</span></button>`}
  <div class="mut">${CLOUD?"Sheet internet se aati hai. Rooting par internet na ho to bhi har number phone me foran save hota hai. Kaam khatam karke sheet kholein aur <b>Send to shop</b> dabayein (internet chahiye). Shop wala dekh kar pakki karega.":"Get the sheet at the shop on the WiFi. On the road it works without internet - every number is saved on the phone at once. Back at the shop, open the sheet and press <b>Send to shop</b>. Keep this page open (do not close the tab)."}</div>
  ${S.boy?`<button class="btn" id="out">Log out (${esc(S.boy.name)})</button>`:""}</div>`;
  document.querySelectorAll("[data-open]").forEach(c=>c.onclick=e=>{if(e.target.closest("[data-rm]"))return;CUR=c.dataset.open;Q="";render();scrollTo(0,0)});
  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{if(!confirm("Remove this sheet from the phone?"))return;delete S.sheets[b.dataset.rm];save();home()});
- $("#today").onclick=async()=>{const b=$("#today");b.disabled=true;b.textContent="Getting ...";
-  try{const r=await call("/api/boy/today",{});if(r.queued){toast("Shop PC ko kaha gaya · 2-3 minute me sheet aayegi, phir ↻ dabayein");home();return}await sync();CUR=String(r.id);render();toast(r.made?"New sheet made":"Sheet downloaded")}
+ const getToday=async(b,route)=>{document.querySelectorAll("#today,[data-rt]").forEach(x=>x.disabled=true);b.textContent="Getting ...";
+  try{const r=await call("/api/boy/today",route?{route}:{});if(r.queued){toast("Shop PC ko kaha gaya · 2-3 minute me sheet aayegi, phir ↻ dabayein");home();return}await sync();CUR=String(r.id);render();toast(r.made?"New sheet made":"Sheet downloaded")}
   catch(e){if(e.login){S.needLogin=true;return loginScreen()}toast(e.message==="Failed to fetch"?NOWIFI:e.message);home()}};
+ if($("#today"))$("#today").onclick=()=>getToday($("#today"),"");
+ document.querySelectorAll("[data-rt]").forEach(b=>b.onclick=()=>getToday(b,b.dataset.rt));
  if($("#out"))$("#out").onclick=async()=>{const open=Object.values(S.sheets).some(x=>x.status==="OPEN"&&!x.sent_at);if(open&&!confirm("Some sheets are NOT sent yet. They stay on the phone. Log out?"))return;try{await call("/api/boy/logout",{})}catch(e){}S.boy=null;save();loginScreen()}}
 async function loginScreen(){if(CLOUD&&(!BC.u||!BC.k))return cloudSetup();let boys=[];try{boys=await call("/api/boy/list");ONLINE=true}catch(e){ONLINE=false}
  $("#app").innerHTML=`<div class="top"><h1>MALY Water<small>Delivery boy login</small></h1>${netBadge()}</div><div class="wrap">
