@@ -211,6 +211,8 @@ function repTab(){const app=$("#app");const sn=S.snap;const R=sn.rep;topInfo();
  const [lbl,a,b,pa,pb,pw]=P[RP];const S_=repSum(a,b);const F0=repFirst();const PV=pa&&pa>=R.from&&pa>=F0?repSum(pa,pb):null;
  const firstNote=pa&&!PV?`<i class="mut" style="font-style:normal">muqabla abhi nahi (data ${dmy(F0)} se)</i>`:"";
  const CS=(sn.customers||[]);const due=CS.reduce((x,c)=>x+Math.max(0,c.balance||0),0);const held=CS.reduce((x,c)=>x+Math.max(0,c.held||0),0);
+ const TP={M:[0,0,0],D:[0,0,0]};for(const r of (R.types||[]))if(r[0]>=a&&r[0]<=b&&TP[r[1]]){TP[r[1]][0]+=r[2];TP[r[1]][1]+=r[3];TP[r[1]][2]+=r[4]}
+ const isD=c=>String(c.type||"").trim().toLowerCase()==="daily cash";const dueT={M:0,D:0},cntT={M:0,D:0};for(const c of CS){const k=isD(c)?"D":"M";cntT[k]++;dueT[k]+=Math.max(0,c.balance||0)}
  const top=CS.filter(c=>(c.balance||0)>0.5).sort((x,y)=>y.balance-x.balance).slice(0,5);const dChg=(S_.s-S_.c)-S_.p;
  // bars
  const R0=F0>R.from?F0:R.from;let bars=[];if(RP==="q"){for(let e=t;e>=R0;e=addDays(e,-7)){const s=addDays(e,-6);bars.unshift({l:`${dmy(s<R0?R0:s)} – ${dmy(e)}`,v:repSum(s<R0?R0:s,e).s,t:e===t})}}
@@ -230,6 +232,10 @@ function repTab(){const app=$("#app");const sn=S.snap;const R=sn.rep;topInfo();
   <div class="row"><span style="flex:1"><span style="color:#1D9E75">●</span> Is sale ka cash</span><b>${rs(S_.c)}</b></div>
   <div class="row"><span style="flex:1"><span style="color:#7F77DD">●</span> Purana baqaya / bill wasooli</span><b>${rs(S_.p)}</b></div>`:`<div class="mut" style="padding:6px 0">Koi wasooli nahi</div>`}
   ${S_.s-S_.c>0.5?`<div class="row mut"><span style="flex:1">Sale jo udhaar gayi</span><span>${rs(S_.s-S_.c)}</span></div>`:""}</div>
+ ${R.types?`<div class="card"><b>Monthly aur Daily cash</b>
+  <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;font-size:12px;margin-top:6px" class="mut"><span></span><span>Monthly · ${num(cntT.M)}</span><span>Daily cash · ${num(cntT.D)}</span></div>
+  ${[["Sale",TP.M[0],TP.D[0]],["Sale par cash",TP.M[1],TP.D[1]],["Bill / baqaya wasooli",TP.M[2],TP.D[2]],["Kul aaya",TP.M[1]+TP.M[2],TP.D[1]+TP.D[2]],["Market me baqaya",dueT.M,dueT.D]].map(([l,m,d],i)=>`<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px;padding:6px 0;border-top:1px solid var(--line);font-size:14px"><span>${l}</span><b style="font-weight:${i===3?700:500}">${rs(m)}</b><b style="font-weight:${i===3?700:500};color:${i===4&&d>0.5?"var(--red)":"inherit"}">${rs(d)}</b></div>`).join("")}
+  ${dueT.D>0.5?`<div style="color:var(--red);font-size:13px;margin-top:4px">Daily cash walon par ${rs(dueT.D)} baqaya hai, ye roz wasool hona chahiye.</div>`:""}</div>`:""}
  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Market me baqaya</b><b style="color:var(--red);font-size:18px">${rs(due)}</b></div>
   <div class="mut">${Math.abs(dChg)<1?"":`${lbl==="Aaj"?"aaj":"is muddat me"} <b style="color:${dChg<=0?"#13753F":"var(--red)"}">${rs(Math.abs(dChg))} ${dChg<=0?"kam hua":"barha"}</b> · `}${num(held)} bottle customers ke paas</div>
   ${top.map(c=>`<div class="row tap" data-cu="${c.id}"><span style="flex:1">${esc(c.name)}${c.area?` <span class="mut">· ${esc(c.area)}</span>`:""}</span><b>${rs(c.balance)}</b></div>`).join("")}
