@@ -16,10 +16,11 @@ jobs:
         with: { gradle-version: "8.7" }
       - name: Build unsigned release APK
         working-directory: android-boy
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon assembleRelease > /tmp/build.log 2>&1 || echo FAILED >> /tmp/build.log
       - name: Publish the unsigned APK to the apk-out branch
         run: |
-          mkdir -p /tmp/out && cp android-boy/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/out/MALY_Boy_unsigned.apk
+          mkdir -p /tmp/out && cp /tmp/build.log /tmp/out/build.log
+          cp android-boy/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/out/MALY_Boy_unsigned.apk || true
           echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA}" > /tmp/out/BUILD.txt
           cd /tmp/out && git init -q && git checkout -q -b apk-out
           git config user.name "apk-bot" && git config user.email "apk-bot@users.noreply.github.com"
