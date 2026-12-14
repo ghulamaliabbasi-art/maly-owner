@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
 android {
     namespace 'pk.com.malybeverages.boy'
     compileSdk 34
@@ -6,8 +7,8 @@ android {
         applicationId 'pk.com.malybeverages.boy'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
-        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        versionCode runNo
+        versionName "1.0.${runNo}"
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
