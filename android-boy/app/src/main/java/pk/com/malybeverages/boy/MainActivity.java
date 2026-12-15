@@ -9,7 +9,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.os.Build;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -52,6 +54,8 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " MALY-BoyApp/1");
+
+        web.addJavascriptInterface(new Bridge(), "MALYApp");   // lets the boy page keep tracking on after the app is closed
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -99,6 +103,25 @@ public class MainActivity extends Activity {
         Uri link = getIntent() != null ? getIntent().getData() : null;
         if (state != null) web.restoreState(state);
         else web.loadUrl(link != null ? link.toString() : START);
+    }
+
+    /** Called by the boy page: "Duty shuru" / "Duty khatam". Only our own page is ever loaded in this WebView. */
+    class Bridge {
+        @JavascriptInterface
+        public void startDuty(String cfg) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                    DutyService.start(MainActivity.this, cfg);
+            });
+        }
+
+        @JavascriptInterface
+        public void stopDuty() { runOnUiThread(() -> DutyService.stop(MainActivity.this)); }
+
+        @JavascriptInterface
+        public boolean onDuty() { return DutyService.prefs(MainActivity.this).getString("cfg", null) != null; }
     }
 
     /** Camera when the page asks for a photo from the camera, otherwise the phone's normal file picker. */
