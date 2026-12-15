@@ -36,11 +36,13 @@ button,input,select{font:inherit;color:inherit}
 .cashi{border:1px solid var(--line);border-radius:12px;text-align:center;font-size:18px;font-weight:700;min-height:48px;width:100%;padding:0 6px}
 .fl{font-size:11px;color:var(--mut);text-align:center;margin-top:2px}
 .bar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;z-index:5}
+.duty{padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:14px}.duty.off{background:#FFF7E6}.duty.on{background:#E1F5EE;color:#085041}.duty .btn{min-height:38px;padding:4px 14px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:20;max-width:90vw;text-align:center}
 .ur{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif}
 </style>
 </head>
 <body>
+<div id="dutybar"></div>
 <div id="app"></div>
 <script>
 "use strict";
@@ -98,17 +100,53 @@ function cloudSetup(){$("#app").innerHTML=`<div class="top"><h1>MALY Water<small
   if(/^sb_secret_/i.test(k))return $("#ce").textContent="Ye secret key hai. Publishable key daalein.";if(k.length<20)return $("#ce").textContent="Key poori paste karein.";BC.u=u;BC.k=k;localStorage.setItem(CK,JSON.stringify(BC));loginScreen()}}
 function netBadge(){return ONLINE===null?`<span class="net">…</span>`:ONLINE?`<span class="net on">● ${CLOUD?"Online":"Shop WiFi"}</span>`:`<span class="net off">● Offline</span>`}
 
+
+/* ----- live location while on duty (only when the owner turned tracking on for this boy) ----- */
+const TK="malyTrack";let TR={on:false,duty:null,q:[],last:null};try{Object.assign(TR,JSON.parse(localStorage.getItem(TK))||{})}catch(e){}
+let TW=null,TT=null,TBUSY=false;
+const tSave=()=>{try{TR.q=TR.q.slice(-3000);localStorage.setItem(TK,JSON.stringify(TR))}catch(e){}};
+const NAT=()=>window.MALYApp&&typeof window.MALYApp.startDuty==="function";
+function tDist(a,b){const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function tPoint(pos,k,n){const c=pos.coords;const pt={t:Date.now(),lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6),acc:Math.round(c.accuracy||0),k:k||"ping"};if(n)pt.n=String(n).slice(0,120);
+ TR.q.push(pt);TR.last=[pt.lat,pt.lng,pt.t];tSave()}
+function tWatch(){if(TW!==null||!navigator.geolocation||NAT())return;
+ TW=navigator.geolocation.watchPosition(pos=>{const c=[pos.coords.latitude,pos.coords.longitude];const L=TR.last;
+  if(!L||Date.now()-L[2]>=30000||tDist(L,c)>=40)tPoint(pos,"ping")},()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:30000})}
+function tUnwatch(){if(TW!==null&&navigator.geolocation)navigator.geolocation.clearWatch(TW);TW=null}
+function tTick(){if(!TR.duty)return;if(new Date().getHours()>=22||new Date(TR.duty).toDateString()!==new Date().toDateString()){endDuty(true);return}trackSync()}
+async function trackSync(){if(!CLOUD||!BC.sec||TBUSY)return;TBUSY=true;const pts=TR.q.slice(0,400);
+ try{const j=await rpc("maly_boy_track",{p_boy:BC.boy,p_secret:BC.sec,p_points:pts});if(j&&!j.error){TR.q=TR.q.slice(pts.length);TR.on=!!j.on;if(!TR.on&&TR.duty)endDuty(true,true);tSave()}}
+ catch(e){}finally{TBUSY=false}drawDuty()}
+function startDuty(){if(!navigator.geolocation)return alert("Is phone par location nahi chalti.");const b=$("#dstart");if(b){b.disabled=true;b.textContent="GPS dhoond raha hoon ..."}
+ navigator.geolocation.getCurrentPosition(pos=>{TR.duty=Date.now();tPoint(pos,"start","Duty shuru");tSave();
+  if(NAT()){try{window.MALYApp.startDuty(JSON.stringify({u:BC.u,k:BC.k,boy:BC.boy,sec:BC.sec}))}catch(e){}}else tWatch();
+  clearInterval(TT);TT=setInterval(tTick,60000);trackSync();toast("✓ Duty shuru")},
+  ()=>{alert("Location nahi mili. Phone ka GPS / Location on karein aur is app ko location ki ijazat dein.");drawDuty()},{enableHighAccuracy:true,timeout:25000,maximumAge:60000})}
+function endDuty(auto,quiet){const fin=pos=>{if(pos)tPoint(pos,"end",auto?"Duty khud band (waqt khatam)":"Duty khatam");else if(TR.last)TR.q.push({t:Date.now(),lat:TR.last[0],lng:TR.last[1],k:"end",n:"Duty khatam"});
+  TR.duty=null;tSave();tUnwatch();clearInterval(TT);TT=null;if(NAT()){try{window.MALYApp.stopDuty()}catch(e){}}if(!quiet)trackSync();drawDuty();if(!auto)toast("Duty khatam")};
+ if(quiet||!navigator.geolocation)return fin(null);navigator.geolocation.getCurrentPosition(fin,()=>fin(null),{timeout:10000,maximumAge:60000})}
+function drawDuty(){const el=document.getElementById("dutybar");if(!el)return;
+ if(!CLOUD||!BC.sec||!TR.on||S.needLogin){el.innerHTML="";return}
+ if(TR.duty){const d=new Date(TR.duty),p=x=>String(x).padStart(2,"0");
+  el.innerHTML=`<div class="duty on"><span style="flex:1">● Duty par · ${p(d.getHours())}:${p(d.getMinutes())} se · location shop ko ja rahi hai</span><button class="btn" id="dend">Duty khatam</button></div>`;
+  $("#dend").onclick=()=>{if(confirm("Duty khatam karni hai?"))endDuty(false)}}
+ else{el.innerHTML=`<div class="duty off"><span style="flex:1">Duty ke dauran aap ki location shop ko jati hai</span><button class="btn pri" id="dstart" style="background:#13753F;border-color:#13753F">Duty shuru</button></div>`;$("#dstart").onclick=startDuty}}
+document.addEventListener("change",e=>{const i=e.target;if(!TR.duty||!i.matches||!i.matches(".cust[data-l] input[data-f]")||!String(i.value).trim())return;
+ const card=i.closest(".cust");const lid=card.dataset.l;const k=CUR+":"+lid;TR.done=TR.done||{};if(TR.done[k])return;TR.done[k]=1;const dk=Object.keys(TR.done);if(dk.length>400)dk.slice(0,200).forEach(z=>delete TR.done[z]);
+ const nm=(card.querySelector("b")||card).textContent.trim();if(navigator.geolocation)navigator.geolocation.getCurrentPosition(pos=>tPoint(pos,"entry",nm),()=>{},{timeout:15000,maximumAge:60000})},true);
+if(TR.duty){if(new Date(TR.duty).toDateString()!==new Date().toDateString())TR.duty=null;else{if(NAT()){try{if(BC.sec&&!window.MALYApp.onDuty())window.MALYApp.startDuty(JSON.stringify({u:BC.u,k:BC.k,boy:BC.boy,sec:BC.sec}))}catch(e){}}tWatch();TT=setInterval(tTick,60000)}}
+setInterval(drawDuty,30000);
 /* ----- talk to the shop ----- */
 async function sync(){const ids=Object.keys(S.sheets).join(",");
  try{const d=await call("/api/boy/me?ids="+ids);ONLINE=true;S.boy=d.boy;S.company=d.company;S.routes=d.routes||null;
   for(const sh of d.sheets){const old=S.sheets[sh.id];if(old&&old.lines&&old.orderKept){const pos={};old.lines.forEach((l,i)=>pos[l.line_id]=i);sh.lines.sort((a,b)=>(pos[a.line_id]??1e9)-(pos[b.line_id]??1e9))}S.sheets[sh.id]=Object.assign({e:{},extra:[],trips:[],reasons:{},locs:{}},old||{},{meta:{no:sh.no,date:sh.date,route:sh.route||"",owner:sh.owner,owner_id:sh.owner_id,goes:sh.goes,vehicle:sh.vehicle,product:sh.product},lines:sh.lines,status:"OPEN",sent_at:sh.sent_at||(old&&old.sent_at)||"",alert:sh.empties_alert||10,reasonList:sh.reasons||["Ghar band","Zarurat nahi","Baad me"],shopTrips:sh.shop_trips||[]})}
   for(const [id,st] of Object.entries(d.status||{})){const x=S.sheets[id];if(x){x.status=st.status;x.entered_at=st.entered_at;if(st.sent_at)x.sent_at=st.sent_at}}
-  save();return true}
+  save();if(CLOUD)trackSync();return true}
  catch(e){if(e.login){ONLINE=true;S.needLogin=true;return false}ONLINE=false;return false}}
 
 /* ----- screens ----- */
 async function start(){render();const ok=await sync();if(S.needLogin||!S.boy){return loginScreen()}render()}
-function render(){if(CUR&&S.sheets[CUR])return sheetScreen();home()}
+function render(){try{drawDuty()}catch(e){}if(CUR&&S.sheets[CUR])return sheetScreen();home()}
 function home(){const list=Object.entries(S.sheets).sort((a,b)=>(b[1].meta.date||"").localeCompare(a[1].meta.date||""));
  $("#app").innerHTML=`<div class="top"><h1>${esc(S.company||"MALY Water")}<small>${S.boy?esc(S.boy.name)+" · delivery":"Delivery sheet"}</small></h1>${netBadge()}</div>
  <div class="wrap">${list.length?list.map(([id,x])=>{const t=totals(x);return `<div class="card" data-open="${id}" style="cursor:pointer">

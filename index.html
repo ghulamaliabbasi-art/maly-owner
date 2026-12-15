@@ -23,7 +23,7 @@ button,input,select{font:inherit;color:inherit}
 .st{font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px;white-space:nowrap}.st.w{background:#FFF1DA;color:var(--amb)}.st.g{background:#DDF5E7;color:#0F6B3D}.st.r{background:#FDE3EA;color:var(--red)}.st.d{background:#EEF1F6;color:#13753F}
 .flag{background:#FFF1C2;color:var(--amb);border-radius:6px;padding:1px 6px;font-weight:600}
 body.hasnav{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}.nav.hide{display:none}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}.nav.hide{display:none}
 .nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mut);padding:4px 0;cursor:pointer}.nav button.on{color:var(--pink)}.nav svg{width:24px;height:24px}
 .kg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}.kp span{font-size:12px;color:var(--mut);font-weight:600}.kp b{font-size:20px}
@@ -103,7 +103,7 @@ function pendingCard(){if(!S.pending.length)return "";return `<div class="card" 
  <button class="btn grn full" id="syn" style="margin-top:8px" ${ONLINE?"":"disabled"}>${ONLINE?"Abhi bhejo":"WiFi ka intezar…"}</button></div>`}
 
 let TAB="home",RP="month",CF="all",CQ="",LASTK="";
-const IC={home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
+const IC={map:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
  cust:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 010 6.8"/><path d="M18 14.6c1.8.7 3 2.6 3.5 5.4"/></svg>',
  entry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M11 20V5M17 20v-6M2 20h20"/></svg>'};
@@ -114,7 +114,7 @@ function custAge(c){if(c.last_pay)return {d:daysSince(c.last_pay),paid:true};con
 const isLate=c=>c.balance>0&&custAge(c).d>=30;
 function setNav(){let n=$("#nav");if(!n){n=document.createElement("nav");n.id="nav";n.className="nav";document.body.appendChild(n)}
  if(!S.snap){n.classList.add("hide");document.body.classList.remove("hasnav");return}n.classList.remove("hide");document.body.classList.add("hasnav");
- n.innerHTML=[["home","Home"],["cust","Customers"],["entry","Entry"],["rep","Reports"]].map(([k,l])=>`<button data-t="${k}" class="${TAB===k?"on":""}" aria-label="${l}">${IC[k]}<span>${l}</span></button>`).join("");
+ n.innerHTML=[["home","Home"],["cust","Customers"],["entry","Entry"],["rep","Reports"]].concat(CLOUD?[["map","Naqsha"]]:[]).map(([k,l])=>`<button data-t="${k}" class="${TAB===k?"on":""}" aria-label="${l}">${IC[k]}<span>${l}</span></button>`).join("");
  n.querySelectorAll("button").forEach(b=>b.onclick=()=>{TAB=b.dataset.t;window.scrollTo(0,0);render()})}
 function topInfo(){const sn=S.snap;$("#snapt").textContent=(CLOUD?"Shop PC: ":"Data: ")+sn.made+(S.user?" · "+S.user:"")}
 function loginCard(){return S.needLogin?`<div class="card" style="border-color:#F3A9BF"><b>Login ka waqt khatam</b><div class="mut">Offline kaam chalta rahega. Entries bhejne ke liye ${CLOUD?"dobara login karein":"shop WiFi par PIN dobara daalein"}.</div>${ONLINE?`<button class="btn pri full" id="relog" style="margin-top:8px">${CLOUD?"Login":"PIN daalein"}</button>`:""}</div>`:""}
@@ -485,12 +485,58 @@ function formPlant(){FORM=true;window.scrollTo(0,0);const sn=S.snap;const app=$(
   const w=$("#pw").value;const names=used.map(u=>{const it=items.find(x=>x.id===u.item_id);return `${it.name} ${num(u.qty)} ${it.unit}`}).join(", ");
   S.pending.push({uid:uid(),made:new Date().toISOString(),kind:"plant",date:$("#pd").value||today(),work:w,used,done_by:$("#pb").value.trim(),note:$("#pn").value.trim(),title:`Plant · ${w}${names?" · "+names:""}`});
   save();toast("✔ Jama ho gaya"+(ONLINE?" · bhej raha hoon":""));render();if(ONLINE)sync()}}
+/* ---------- naqsha: delivery boys' live location (cloud only) ---------- */
+let MAPAPI=null,MAPD=null,MAPT=null,MAPB="",LMAP=null,MAPDAY=null;
+const MCOL=["#D4537E","#378ADD","#1D9E75","#BA7517","#7F77DD","#E24B4A","#5F5E5A","#0F6E56"];
+function loadLeaflet(){if(window.L)return Promise.resolve();return new Promise((ok,no)=>{const c=document.createElement("link");c.rel="stylesheet";c.href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";document.head.appendChild(c);
+ const j=document.createElement("script");j.src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";j.onload=()=>ok();j.onerror=()=>no(new Error("Naqsha load nahi hua (internet?)"));document.head.appendChild(j)})}
+function mDist(a,b){const R=6371000,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const hm=t=>{const d=new Date(t),p=x=>String(x).padStart(2,"0");return p(d.getHours())+":"+p(d.getMinutes())};
+async function mapLoad(){const day=MAPDAY||today();const a=new Date(day+"T00:00:00"),b=new Date(a.getTime()+864e5);
+ const [tr,lc]=await Promise.all([MAPAPI("/rest/v1/maly_track?select=boy_id,is_on"),MAPAPI(`/rest/v1/maly_boy_loc?select=boy_id,at,lat,lng,acc,kind,note&at=gte.${encodeURIComponent(a.toISOString())}&at=lt.${encodeURIComponent(b.toISOString())}&order=at.asc&limit=20000`)]);
+ if(tr.status===404||lc.status===404)throw new Error("Supabase me MALY_cloud_tracking.sql abhi nahi chala.");if(!tr.ok||!lc.ok)throw new Error("Naqsha ka data nahi mila ("+(tr.ok?lc.status:tr.status)+")");
+ const on={};for(const r of await tr.json())on[r.boy_id]=r.is_on;const pts=await lc.json();MAPD={on,pts,day,at:Date.now()}}
+function mapStat(id){const P=(MAPD.pts||[]).filter(x=>x.boy_id===id);const out={P,km:0,ent:0,last:null,txt:"",cls:""};let prev=null;
+ for(const x of P){if(x.kind==="entry")out.ent++;if((x.acc||0)<=100){const c=[x.lat,x.lng];if(prev)out.km+=mDist(prev,c);prev=c}}out.km/=1000;out.last=P[P.length-1]||null;
+ const isToday=MAPD.day===today();
+ if(!out.last){out.txt=MAPD.on[id]?(isToday?"aaj duty shuru nahi ki":"is din koi location nahi"):"tracking band";out.cls=MAPD.on[id]&&isToday?"bad":"off";return out}
+ if(out.last.kind==="end"){out.txt="duty khatam "+hm(out.last.at);return out}
+ const age=(Date.now()-new Date(out.last.at))/6e4;if(!isToday){out.txt="aakhri "+hm(out.last.at);return out}
+ let still=0;for(let i=P.length-1;i>=0;i--){if(mDist([P[i].lat,P[i].lng],[out.last.lat,out.last.lng])>60)break;still=(new Date(out.last.at)-new Date(P[i].at))/6e4}
+ if(age>10){out.txt=Math.round(age)+" min se koi khabar nahi";out.cls="wa"}else if(still>=15){out.txt=Math.round(still)+" min se aik jagah";out.cls="wa"}else{out.txt=age<2?"abhi":Math.round(age)+" min pehle";out.cls="ok"}return out}
+async function mapTab(){const app=$("#app");const boys=(S.snap.boys||[]);
+ app.innerHTML=`${loginCard()}<div class="card" style="padding:10px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">Delivery boys · naqsha</b><input type="date" class="inp" id="mday" value="${MAPDAY||today()}" style="width:150px"><button class="btn sm" id="mref">↻</button></div>
+  <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm ${MAPB===""?"pri":""}" data-mb="">Sab</button>${boys.map(b=>`<button class="btn sm ${String(MAPB)===String(b.id)?"pri":""}" data-mb="${b.id}">${esc(b.name)}</button>`).join("")}</div></div>
+  <div id="mapw" style="position:relative;z-index:0;height:330px;border-radius:14px;overflow:hidden;border:1px solid var(--line);margin:0 0 12px;background:#EEF2E6"><div class="mut" style="padding:20px">Naqsha load ho raha hai ...</div></div><div id="mlist"></div>`;
+ bindCommon();$("#mday").onchange=e=>{MAPDAY=e.target.value;MAPD=null;mapTab()};$("#mref").onclick=()=>{MAPD=null;mapTab()};
+ app.querySelectorAll("[data-mb]").forEach(x=>x.onclick=()=>{MAPB=x.dataset.mb;mapTab()});
+ if(!MAPAPI){$("#mapw").innerHTML=`<div class="mut" style="padding:20px">Naqsha sirf online (cloud) owner app me chalta hai.</div>`;return}
+ try{await loadLeaflet();if(!MAPD||MAPD.day!==(MAPDAY||today())||Date.now()-MAPD.at>55000)await mapLoad()}catch(e){$("#mapw").innerHTML=`<div style="padding:20px;color:var(--red)">${esc(e.message)}</div>`;return}
+ if(TAB!=="map")return;
+ const list=boys.map((b,i)=>Object.assign({b,col:MCOL[i%MCOL.length]},mapStat(b.id)));
+ $("#mlist").innerHTML=`<div class="card">${list.map(x=>`<div class="row" style="align-items:flex-start"><span style="width:12px;height:12px;border-radius:50%;background:${x.col};margin-top:5px;flex:none"></span>
+  <div style="flex:1;min-width:0"><b>${esc(x.b.name)}</b> <span class="pill ${x.cls==="bad"?"bad":x.cls==="wa"?"wa":""}" style="font-size:12px${x.cls==="off"?";background:#EEF0F4;color:#6B7280":""}">${esc(x.txt)}</span>
+  <div class="mut">${x.P.length?`${x.km.toFixed(1)} km · ${x.ent} entry${x.P[0]?` · duty ${hm(x.P[0].at)} se`:""}`:""}</div></div>
+  <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap"><input type="checkbox" data-tk="${x.b.id}" ${MAPD.on[x.b.id]?"checked":""}> Tracking</label></div>`).join("")||`<div class="mut">Koi delivery boy nahi.</div>`}
+  <div class="mut" style="margin-top:6px">Tracking On karne par boy app me "Duty shuru" ka button aata hai. Location sirf duty ke dauran aati hai, raat 10 baje khud band.</div></div>`;
+ app.querySelectorAll("[data-tk]").forEach(c=>c.onchange=async()=>{c.disabled=true;try{const r=await MAPAPI("/rest/v1/maly_track",{method:"POST",headers:{"Prefer":"resolution=merge-duplicates"},body:JSON.stringify([{boy_id:+c.dataset.tk,is_on:c.checked,updated_at:new Date().toISOString()}])});
+  if(!r.ok)throw new Error(r.status===404?"Supabase me MALY_cloud_tracking.sql abhi nahi chala.":"Nahi hua ("+r.status+")");MAPD.on[+c.dataset.tk]=c.checked;toast(c.checked?"✓ Tracking On":"Tracking Off")}catch(e){c.checked=!c.checked;toast(e.message)}c.disabled=false});
+ if(LMAP){try{LMAP.remove()}catch(e){}LMAP=null}$("#mapw").innerHTML="";
+ LMAP=L.map("mapw",{zoomControl:true,attributionControl:true});L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(LMAP);
+ const all=[];for(const x of list){if(MAPB!==""&&String(MAPB)!==String(x.b.id))continue;const P=x.P.filter(p=>(p.acc||0)<=150);if(!P.length)continue;
+  const ll=P.map(p=>[p.lat,p.lng]);all.push(...ll);L.polyline(ll,{color:x.col,weight:3,opacity:.75,dashArray:"6 5"}).addTo(LMAP);
+  for(const p of x.P)if(p.kind==="entry"||p.kind==="start")L.circleMarker([p.lat,p.lng],{radius:5,color:"#fff",weight:1,fillColor:x.col,fillOpacity:1}).bindPopup(`<b>${esc(x.b.name)}</b><br>${hm(p.at)} · ${esc(p.note||p.kind)}`).addTo(LMAP);
+  const l=x.last;L.marker([l.lat,l.lng],{icon:L.divIcon({className:"",html:`<div style="width:26px;height:26px;border-radius:50%;background:${x.col};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:bold 12px sans-serif;display:flex;align-items:center;justify-content:center">${esc(x.b.name[0]||"?")}</div>`,iconSize:[26,26],iconAnchor:[13,13]})})
+   .bindPopup(`<b>${esc(x.b.name)}</b><br>${esc(x.txt)}<br>${hm(l.at)}`).addTo(LMAP)}
+ if(all.length)LMAP.fitBounds(all,{padding:[24,24],maxZoom:17});else LMAP.setView([26.84,68.12],13);
+ clearInterval(MAPT);MAPT=setInterval(()=>{if(TAB!=="map"||document.hidden||FORM){if(TAB!=="map")clearInterval(MAPT);return}if((MAPDAY||today())===today()){MAPD.at=0;mapTab()}},60000)}
 /* ---------- cloud mode (https page, data through Supabase) ---------- */
 if(CLOUD){
  const CK="malyCloud";let C={};try{C=JSON.parse(localStorage.getItem(CK))||{}}catch(e){}
  const hp=new URLSearchParams(location.hash.slice(1));if(hp.get("u")&&hp.get("k")){C={u:hp.get("u").replace(/\/+$/,""),k:hp.get("k")};localStorage.setItem(CK,JSON.stringify(C));history.replaceState(null,"",location.pathname)}
  const H=(tok)=>({"apikey":C.k,"Content-Type":"application/json",...(tok?{"Authorization":"Bearer "+tok}:{})});
  const tfetch=async(u,o={},ms=12000)=>{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{return await fetch(u,{...o,signal:c.signal})}finally{clearTimeout(t)}};
+ MAPAPI=async(p,o={})=>{const t=await tok();if(!t)throw new Error("Dobara login karein.");return tfetch(C.u+p,{...o,headers:{...H(t),...(o.headers||{})}},15000)};
  const tok=async()=>{if(!S.tok)return null;if(Date.now()<S.tok.exp-60000)return S.tok.access;
   const r=await tfetch(C.u+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:H(),body:JSON.stringify({refresh_token:S.tok.refresh})});
   if(!r.ok){S.needLogin=true;save();return null}const j=await r.json();S.tok={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000,email:S.tok.email};save();return S.tok.access};
@@ -642,7 +688,7 @@ if(CLOUD){
   toast("✔ OK ho gaya · PC 2 minute me lagayega");if(ONLINE)await sync();sheetsView()};
 }
 const rkey=()=>JSON.stringify([S.snap&&S.snap.made,S.snap&&S.snap.pushed,S.pending.length,ONLINE,S.needLogin,OFF]);
-function render(){FORM=false;LASTK=rkey();setNav();if(!S.snap){loginView();return}({home,cust:custTab,entry:entryTab,rep:repTab}[TAB]||home)()}
+function render(){FORM=false;LASTK=rkey();setNav();if(!S.snap){loginView();return}({home,cust:custTab,entry:entryTab,rep:repTab,map:mapTab}[TAB]||home)()}
 window.addEventListener("online",tick);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
 render();tick();setInterval(tick,30000);
 </script>
